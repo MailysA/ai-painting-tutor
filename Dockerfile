@@ -7,6 +7,7 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 COPY requirements.lock .
 RUN apt-get update \
     && apt-get upgrade -y --no-install-recommends \
+    && apt-get install -y --no-install-recommends fonts-dejavu-core \
     && rm -rf /var/lib/apt/lists/* \
     && python -m pip install --no-cache-dir --require-hashes -r requirements.lock \
     && python -m pip uninstall -y pip \

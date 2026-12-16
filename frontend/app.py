@@ -219,7 +219,7 @@ def page_analysis() -> None:
     with left:
         st.image(fetch_bytes(f"/artworks/{ss.artwork['id']}/image"), width="stretch", alt=t("alt_studied"))
         st.subheader(t("main_colours"))
-        st.markdown("".join(swatch(c["hex"], f'{c["name"]} · {c["where"]}', big=True) + "<br>" for c in a["dominant_colors"]),
+        st.markdown("".join(swatch(c["hex"], f'{c["name"]} · {t(c["where"])}', big=True) + "<br>" for c in a["dominant_colors"]),
                     unsafe_allow_html=True)
     with right:
         st.subheader(a["subject"])
@@ -274,6 +274,15 @@ def mix_card(m: dict) -> None:
             st.caption("• " + n)
 
 
+def course_pdf(course_id: str):
+    """Deferred download: the PDF is only built when the button is clicked."""
+    def build() -> bytes:
+        r = httpx.get(f"{API_URL}/courses/{course_id}/export.pdf", timeout=120, headers=API_HEADERS)
+        r.raise_for_status()
+        return r.content
+    return build
+
+
 def save_progress(c: dict, step: int, done: set[int]) -> None:
     api("PUT", f"/courses/{c['id']}/progress", json={"current_step": step, "completed_steps": sorted(done)})
 
@@ -287,6 +296,15 @@ def page_course() -> None:
             ss.course_id = course["id"]
             st.rerun()
         return
+    # Courses follow the language switch: offline courses are rewritten (same images and progress);
+    # AI-written ones cannot be translated without the AI, so we say so.
+    if (c.get("analysis") or {}).get("source") == "mock":
+        checked = f"lang_ok_{c['id']}_{ss.lang}"
+        if not ss.get(checked):  # once per course and language; the backend skips up-to-date courses
+            c = api("POST", f"/courses/{c['id']}/language", json={"language": ss.lang})
+            ss[checked] = True
+    elif c["materials"].get("language", "en") != ss.lang:
+        st.info(t("course_other_language"), icon=":material/translate:")
     steps = c["steps"]
     n = len(steps)
     progress = api("GET", f"/courses/{c['id']}/progress")
@@ -296,6 +314,10 @@ def page_course() -> None:
 
     eyebrow(t("eyebrow_course"))
     st.title(c["analysis"]["subject"])
+    st.download_button(
+        t("download_pdf"), data=course_pdf(c["id"]), file_name=f"{t('course').lower()}-{c['id'][:8]}.pdf",
+        mime="application/pdf", icon=":material/print:", on_click="ignore", help=t("pdf_help"),
+    )
     st.progress(len(done) / n, text=t("progress", done=len(done), n=n))
 
     picked = st.segmented_control(

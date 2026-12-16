@@ -63,6 +63,16 @@ prompts/                       analysis and course prompts
   still completes with preview illustrations and a visible message.
 - **Reconstructions are never presented as the artist's real process.** A disclaimer is shown on
   every step.
+- **French and English everywhere.** With an AI provider, the LLM writes in the chosen language.
+  Offline, every text is assembled from localised sources: `knowledge/fr.json` holds French display
+  texts (paints, brushes, techniques, recipe notes) keyed by the same stable ids, and
+  `backend/services/texts.py` holds the sentences the colour engine and the template course build.
+  The recipes themselves do not depend on the language.
+- **Printable PDF.** `GET /courses/{id}/export.pdf` (button « Télécharger le PDF à imprimer » on the
+  course page) produces an A4 landscape PDF in the course's language: a cover with the original painting
+  and materials, one line per colour mix, then one line per step with its illustration, area,
+  brush, mixes, instructions and a box to tick. It uses a Unicode system font (DejaVu in Docker,
+  Arial Unicode on macOS) and falls back to a core PDF font otherwise.
 
 ## Inverse Painting on RunPod (Priority 2, validated on GPU)
 
@@ -102,6 +112,8 @@ pip-compile --allow-unsafe --strip-extras --generate-hashes -o requirements-dev.
 
 - Mixing recipes are approximate. Brands differ, so always test on a scrap first.
 - Mock mode produces generic lessons (it does not know what the painting depicts).
+- Offline courses follow the language switch (`POST /courses/{id}/language` rewrites the text and keeps
+  illustrations and progress). Courses written by an AI provider keep their language; create them again.
 - The analysis is cached per artwork. Changing level or canvas later reuses it.
 - Step illustrations are spread across reconstructed stages. No image generation is used yet.
 - Persistence is local only (`data/`). Supabase is not integrated.

@@ -100,6 +100,17 @@ STRINGS: dict[str, dict[str, str]] = {
     "previous": {"en": "Previous", "fr": "Précédent"},
     "next": {"en": "Next", "fr": "Suivant"},
     "change_paints": {"en": "Change my paints", "fr": "Changer mes peintures"},
+    "course_other_language": {
+        "en": "This course was written by the AI teacher in another language. Create it again to get it in English.",
+        "fr": "Ce cours a été rédigé par le professeur IA dans une autre langue. Recréez-le pour l'obtenir en français."},
+    "download_pdf": {"en": "Download the PDF to print", "fr": "Télécharger le PDF à imprimer"},
+    "pdf_help": {"en": "Your painting, the colour mixes and one line per step, with a box to tick. Open it, then print.",
+                 "fr": "Votre tableau, les mélanges de couleurs et une ligne par étape, avec une case à cocher. Ouvrez-le puis imprimez-le."},
+    # regions of the canvas (DominantColor.where)
+    "upper part": {"en": "upper part", "fr": "partie haute"},
+    "middle": {"en": "middle", "fr": "milieu"},
+    "lower part": {"en": "lower part", "fr": "partie basse"},
+    "throughout": {"en": "throughout", "fr": "partout"},
     # mixes
     "conf_high": {"en": "Reliable mix", "fr": "Mélange fiable"},
     "conf_medium": {"en": "Approximate mix", "fr": "Mélange approximatif"},

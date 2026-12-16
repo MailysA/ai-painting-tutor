@@ -1,9 +1,11 @@
+from typing import Literal
+
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, Response
 from pydantic import BaseModel
 
-from backend.schemas.course import Course, CreateCourseRequest, Progress
-from backend.services import pipeline, progress_manager, storage
+from backend.schemas.course import Course, CourseStatus, CreateCourseRequest, Progress
+from backend.services import pdf_export, pipeline, progress_manager, storage
 from backend.security import require_api_token
 
 router = APIRouter(prefix="/courses", tags=["courses"], dependencies=[Depends(require_api_token)])
@@ -33,6 +35,38 @@ def get_course(course_id: str) -> Course:
         return storage.get_course(course_id)
     except storage.NotFoundError:
         raise HTTPException(404, "Course not found.")
+
+
+class LanguageUpdate(BaseModel):
+    language: Literal["en", "fr"]
+
+
+@router.post("/{course_id}/language", response_model=Course)
+def set_language(course_id: str, update: LanguageUpdate) -> Course:
+    """Rewrites an offline course in another language (illustrations and progress are kept)."""
+    try:
+        return pipeline.relocalize_course(course_id, update.language)
+    except storage.NotFoundError:
+        raise HTTPException(404, "Course not found.")
+    except pipeline.NotRelocalizableError as exc:
+        raise HTTPException(409, str(exc))
+
+
+@router.get("/{course_id}/export.pdf")
+def export_pdf(course_id: str) -> Response:
+    """Printable PDF: cover, one line per colour mix, one line per step."""
+    try:
+        course = storage.get_course(course_id)
+    except storage.NotFoundError:
+        raise HTTPException(404, "Course not found.")
+    if course.status != CourseStatus.done:
+        raise HTTPException(409, "The course is not ready yet.")
+    name = "cours-de-peinture" if course.materials.language == "fr" else "painting-course"
+    return Response(
+        pdf_export.course_pdf(course),
+        media_type="application/pdf",
+        headers={"Content-Disposition": f'attachment; filename="{name}-{course.id[:8]}.pdf"'},
+    )
 
 
 @router.get("/{course_id}/files/{path:path}")

@@ -215,7 +215,7 @@
     ]},
     "orange": {"label": "orange", "notes": ["", "Partez du jaune et ajoutez le rouge progressivement."]},
     "yellow": {"label": "jaune", "notes": [""]},
-    "ochre": {"label": "ocre / sable", "notes": [
+    "ochre": {"label": "ocre", "notes": [
       "",
       "",
       "Ajoutez le bleu en toute petite touche : il sert seulement à éteindre le jaune orangé."
@@ -238,7 +238,7 @@
       "Le vert en tube seul paraît artificiel : le jaune le rend plus naturel.",
       ""
     ]},
-    "olive": {"label": "vert olive / sourd", "notes": [
+    "olive": {"label": "vert olive", "notes": [
       "",
       "",
       "La touche de rouge calme le vert vers un ton olive.",
