@@ -8,6 +8,6 @@ pillow>=10.4
 streamlit>=1.40
 watchdog>=2.1.5,<8
 python-dotenv>=1.0
-anthropic>=0.40
+anthropic>=2.20.0
 openai>=1.50
 fpdf2>=2.8
