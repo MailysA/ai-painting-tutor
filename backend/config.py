@@ -1,0 +1,48 @@
+"""Application settings, read from environment variables (and an optional .env file)."""
+
+from functools import lru_cache
+from pathlib import Path
+from typing import Literal
+
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+PROJECT_ROOT = Path(__file__).resolve().parent.parent
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(env_file=PROJECT_ROOT / ".env", extra="ignore")
+
+    # Storage
+    data_dir: Path = PROJECT_ROOT / "data"
+    knowledge_dir: Path = PROJECT_ROOT / "knowledge"
+    prompts_dir: Path = PROJECT_ROOT / "prompts"
+
+    # Required shared secret for the backend API. Generate with `python -c
+    # "import secrets; print(secrets.token_urlsafe(32))"` and keep it out of source control.
+    api_access_token: str | None = None
+
+    # Multimodal LLM (artwork analysis + course writing)
+    llm_provider: Literal["mock", "claude", "openai"] = "mock"
+    anthropic_api_key: str | None = None
+    openai_api_key: str | None = None
+    claude_model: str = "claude-sonnet-5-5"
+    openai_model: str = "gpt-4o"
+    llm_timeout_s: float = 180.0
+    llm_max_tokens: int = 16000
+
+    # Inverse Painting (remote RunPod service or local mock)
+    inverse_painting_provider: Literal["mock", "runpod"] = "mock"
+    # URL of OUR inference service on the Pod (e.g. https://<pod-id>-8000.proxy.runpod.net) and the
+    # bearer token we chose for it. This is deliberately NOT the RunPod account API key.
+    inverse_painting_url: str | None = None
+    inverse_painting_api_key: str | None = None
+    inverse_painting_request_timeout_s: float = 30.0
+    inverse_painting_poll_interval_s: float = 5.0
+    inverse_painting_job_timeout_s: float = 900.0
+    inverse_painting_max_retries: int = 3
+    inverse_painting_num_stages: int = 10
+
+
+@lru_cache
+def get_settings() -> Settings:
+    return Settings()

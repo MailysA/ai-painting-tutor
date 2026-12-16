@@ -1,0 +1,145 @@
+{
+  "_note": "Documented approximate acrylic recipes per colour family. Options are tried in order; the first one whose pigments are all owned is used. 'base_lightness' and 'base_saturation' (lightness 0-1 and chroma 0-1) describe roughly what the unmodified recipe looks like, and are used only to decide whether to add white, a darkener or a dulling complement. Proportions are approximate: always make a test swatch.",
+  "families": {
+    "neutral_light": {
+      "label": "off-white",
+      "base_lightness": 0.97, "base_saturation": 0.0,
+      "options": [
+        {"components": [["titanium_white", 1]], "reliability": "high", "note": "Tint the white with the tiniest touch of the surrounding colour to warm or cool it."}
+      ]
+    },
+    "grey": {
+      "label": "grey",
+      "base_lightness": 0.5, "base_saturation": 0.0,
+      "options": [
+        {"components": [["ultramarine_blue", 1], ["burnt_sienna", 1], ["titanium_white", 4]], "reliability": "high", "note": "A lively grey that painters prefer to black + white. More blue = cooler, more sienna = warmer."},
+        {"components": [["ultramarine_blue", 1], ["burnt_umber", 1], ["titanium_white", 4]], "reliability": "high", "note": "A soft natural grey."},
+        {"components": [["titanium_white", 6], ["black", 1]], "reliability": "high", "note": "A flat neutral grey. Add the black to the white little by little — black is very strong."}
+      ]
+    },
+    "near_black": {
+      "label": "deep dark",
+      "base_lightness": 0.1, "base_saturation": 0.0,
+      "options": [
+        {"components": [["ultramarine_blue", 1], ["burnt_umber", 1]], "reliability": "high", "note": "A rich 'chromatic black' that looks more natural than tube black."},
+        {"components": [["ultramarine_blue", 1], ["burnt_sienna", 1]], "reliability": "high", "note": "A deep warm-or-cool dark depending on the balance."},
+        {"components": [["black", 1]], "reliability": "high", "note": "Use sparingly; it can look flat in large areas."}
+      ]
+    },
+    "red": {
+      "label": "red",
+      "base_lightness": 0.5, "base_saturation": 0.75,
+      "options": [
+        {"components": [["primary_red", 1]], "reliability": "high", "note": ""}
+      ]
+    },
+    "pink": {
+      "label": "pink",
+      "base_lightness": 0.68, "base_saturation": 0.6,
+      "options": [
+        {"components": [["pink", 1]], "reliability": "high", "note": ""},
+        {"components": [["titanium_white", 3], ["primary_red", 1]], "reliability": "medium", "note": "A warm red gives a salmon-leaning pink. A cool magenta pink cannot be matched exactly with these paints."}
+      ]
+    },
+    "orange": {
+      "label": "orange",
+      "base_lightness": 0.52, "base_saturation": 0.85,
+      "options": [
+        {"components": [["orange", 1]], "reliability": "high", "note": ""},
+        {"components": [["primary_yellow", 2], ["primary_red", 1]], "reliability": "high", "note": "Start with the yellow and add red gradually."}
+      ]
+    },
+    "yellow": {
+      "label": "yellow",
+      "base_lightness": 0.55, "base_saturation": 0.85,
+      "options": [
+        {"components": [["primary_yellow", 1]], "reliability": "high", "note": ""}
+      ]
+    },
+    "ochre": {
+      "label": "ochre / sand",
+      "base_lightness": 0.5, "base_saturation": 0.5,
+      "options": [
+        {"components": [["yellow_ochre", 1]], "reliability": "high", "note": ""},
+        {"components": [["primary_yellow", 6], ["burnt_sienna", 1]], "reliability": "high", "note": ""},
+        {"components": [["primary_yellow", 6], ["primary_red", 1], ["primary_blue", 1]], "reliability": "medium", "note": "Add the blue in a very tiny touch: it only needs to dull the orange-yellow."}
+      ]
+    },
+    "brown": {
+      "label": "brown",
+      "base_lightness": 0.25, "base_saturation": 0.45,
+      "options": [
+        {"components": [["burnt_sienna", 1]], "reliability": "high", "note": "Use burnt umber instead (or mix both) for a cooler, darker brown."},
+        {"components": [["burnt_umber", 1]], "reliability": "high", "note": ""},
+        {"components": [["orange", 3], ["primary_blue", 1]], "reliability": "medium", "note": ""},
+        {"components": [["primary_red", 2], ["primary_yellow", 2], ["primary_blue", 1]], "reliability": "medium", "note": "Mixing the three primaries gives brown. Adjust: more red = warmer, more blue = darker and cooler."}
+      ]
+    },
+    "yellow_green": {
+      "label": "yellow-green",
+      "base_lightness": 0.5, "base_saturation": 0.65,
+      "options": [
+        {"components": [["primary_yellow", 4], ["emerald_green", 1]], "reliability": "high", "note": ""},
+        {"components": [["primary_yellow", 4], ["green", 1]], "reliability": "high", "note": ""},
+        {"components": [["primary_yellow", 6], ["primary_blue", 1]], "reliability": "high", "note": "The blue is very strong: add it to the yellow in tiny amounts."},
+        {"components": [["primary_yellow", 4], ["ultramarine_blue", 1]], "reliability": "high", "note": ""}
+      ]
+    },
+    "green": {
+      "label": "green",
+      "base_lightness": 0.38, "base_saturation": 0.6,
+      "options": [
+        {"components": [["primary_yellow", 3], ["primary_blue", 1]], "reliability": "high", "note": "Start from yellow and add blue a little at a time."},
+        {"components": [["primary_yellow", 2], ["ultramarine_blue", 1]], "reliability": "high", "note": "Gives a softer, more natural green."},
+        {"components": [["green", 1], ["primary_yellow", 1]], "reliability": "high", "note": "Tube green alone looks artificial: the yellow makes it more natural."},
+        {"components": [["emerald_green", 1]], "reliability": "high", "note": ""}
+      ]
+    },
+    "olive": {
+      "label": "muted / olive green",
+      "base_lightness": 0.38, "base_saturation": 0.3,
+      "options": [
+        {"components": [["yellow_ochre", 2], ["primary_blue", 1]], "reliability": "high", "note": ""},
+        {"components": [["yellow_ochre", 2], ["ultramarine_blue", 1]], "reliability": "high", "note": ""},
+        {"components": [["primary_yellow", 6], ["primary_blue", 2], ["primary_red", 1]], "reliability": "medium", "note": "The touch of red calms the green into an olive tone."},
+        {"components": [["primary_yellow", 5], ["black", 1]], "reliability": "medium", "note": "Yellow + black makes a surprising olive green. Add the black very gradually."}
+      ]
+    },
+    "turquoise": {
+      "label": "turquoise",
+      "base_lightness": 0.45, "base_saturation": 0.65,
+      "options": [
+        {"components": [["turquoise", 1]], "reliability": "high", "note": ""},
+        {"components": [["primary_blue", 2], ["green", 1]], "reliability": "high", "note": ""},
+        {"components": [["primary_blue", 3], ["primary_yellow", 1]], "reliability": "medium", "note": "Mostly blue with a little yellow; add white to brighten it."}
+      ]
+    },
+    "blue": {
+      "label": "blue",
+      "base_lightness": 0.38, "base_saturation": 0.65,
+      "options": [
+        {"components": [["primary_blue", 1]], "reliability": "high", "note": "Primary blue is cool and very strong: a little goes a long way."},
+        {"components": [["ultramarine_blue", 1]], "reliability": "high", "note": "Ultramarine is warmer and slightly violet."}
+      ]
+    },
+    "violet_blue": {
+      "label": "deep violet-blue",
+      "base_lightness": 0.35, "base_saturation": 0.6,
+      "options": [
+        {"components": [["ultramarine_blue", 1]], "reliability": "high", "note": ""},
+        {"components": [["primary_blue", 4], ["violet", 1]], "reliability": "high", "note": ""},
+        {"components": [["primary_blue", 6], ["primary_red", 1]], "reliability": "medium", "note": "A tiny touch of red shifts the blue toward violet, but also dulls it."}
+      ]
+    },
+    "violet": {
+      "label": "violet",
+      "base_lightness": 0.35, "base_saturation": 0.45,
+      "options": [
+        {"components": [["violet", 1]], "reliability": "high", "note": ""},
+        {"components": [["pink", 2], ["ultramarine_blue", 1]], "reliability": "high", "note": ""},
+        {"components": [["ultramarine_blue", 1], ["primary_red", 1]], "reliability": "medium", "note": "Gives a muted violet."},
+        {"components": [["primary_red", 2], ["primary_blue", 1]], "reliability": "low", "note": "A warm red with a phthalo-type blue gives a dull, brownish purple. A bright violet cannot be reproduced reliably with these paints."}
+      ]
+    }
+  }
+}

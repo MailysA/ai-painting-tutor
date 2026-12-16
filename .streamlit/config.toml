@@ -1,0 +1,15 @@
+# Locked light theme (cream / olive / charcoal), whatever the OS or browser dark-mode setting.
+[theme]
+base = "light"
+primaryColor = "#5A6630"            # olive, dark enough for white button text
+linkColor = "#4F5B2A"
+backgroundColor = "#F6F1E7"         # warm cream
+secondaryBackgroundColor = "#EAE2D0"
+textColor = "#2B2A27"               # charcoal
+borderColor = "#D8CFBB"
+font = "sans-serif"
+headingFont = "serif"
+baseRadius = "medium"
+
+[browser]
+gatherUsageStats = false

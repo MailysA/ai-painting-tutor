@@ -1,0 +1,34 @@
+import logging
+
+from fastapi import Depends, FastAPI
+
+from backend.api import artwork, courses
+from backend.config import get_settings
+from backend.schemas.materials import DEFAULT_PIGMENT_IDS, Brush, Pigment
+from backend.services import knowledge
+from backend.security import RequestBodyLimitMiddleware, require_api_token
+
+logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
+
+app = FastAPI(title="AI Painting Tutor", version="0.1.0")
+app.add_middleware(RequestBodyLimitMiddleware, max_bytes=22 * 1024 * 1024)
+app.include_router(artwork.router)
+app.include_router(courses.router)
+
+
+@app.get("/health")
+def health() -> dict:
+    s = get_settings()
+    return {"status": "ok", "llm_provider": s.llm_provider, "inverse_painting_provider": s.inverse_painting_provider}
+
+
+@app.get("/knowledge/pigments", response_model=list[Pigment], tags=["knowledge"], dependencies=[Depends(require_api_token)])
+def list_pigments() -> list[Pigment]:
+    pig = knowledge.pigments()
+    # Default palette first, in the documented order, then optional paints.
+    return [pig[i] for i in DEFAULT_PIGMENT_IDS] + [p for p in pig.values() if not p.default]
+
+
+@app.get("/knowledge/brushes", response_model=list[Brush], tags=["knowledge"], dependencies=[Depends(require_api_token)])
+def list_brushes() -> list[Brush]:
+    return sorted(knowledge.brushes().values(), key=lambda b: b.priority_order)

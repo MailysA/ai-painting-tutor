@@ -1,0 +1,193 @@
+{
+  "_note": "display_hex is for UI swatches only. It is NOT a mixing formula. Pigment codes are typical for student/artist acrylics but vary by brand: always check the tube label.",
+  "pigments": [
+    {
+      "id": "primary_yellow",
+      "name": "Primary Yellow",
+      "family": "yellow",
+      "typical_pigments": ["PY74", "PY3", "PY97"],
+      "display_hex": "#F4D21F",
+      "opacity": "semi-transparent",
+      "temperature": "neutral",
+      "tinting_strength": "low",
+      "default": true,
+      "mixing_notes": "Weak tinting strength: mixtures need much more yellow than you expect. Add other colours to yellow, never yellow to dark colours."
+    },
+    {
+      "id": "primary_red",
+      "name": "Primary Red",
+      "family": "red",
+      "typical_pigments": ["PR254", "PR112", "PR188"],
+      "display_hex": "#D7262B",
+      "opacity": "semi-opaque",
+      "temperature": "warm",
+      "tinting_strength": "medium",
+      "default": true,
+      "mixing_notes": "Often a slightly warm red. Mixed with blue it tends to give dull, brownish violets rather than bright purples."
+    },
+    {
+      "id": "primary_blue",
+      "name": "Primary Blue",
+      "family": "blue",
+      "typical_pigments": ["PB15:3", "PB15:4"],
+      "display_hex": "#1E5BA8",
+      "opacity": "transparent",
+      "temperature": "cool",
+      "tinting_strength": "very high",
+      "default": true,
+      "mixing_notes": "Usually a phthalo-type blue: extremely strong. Add it a tiny amount at a time. Gives clean greens with yellow."
+    },
+    {
+      "id": "titanium_white",
+      "name": "Titanium White",
+      "family": "white",
+      "typical_pigments": ["PW6"],
+      "display_hex": "#FAFAF7",
+      "opacity": "opaque",
+      "temperature": "neutral",
+      "tinting_strength": "high",
+      "default": true,
+      "mixing_notes": "Lightens and makes mixtures more opaque, but also cools and slightly dulls them ('chalky' look)."
+    },
+    {
+      "id": "black",
+      "name": "Black",
+      "family": "black",
+      "typical_pigments": ["PBk7", "PBk9", "PBk11"],
+      "display_hex": "#1B1B1B",
+      "opacity": "opaque",
+      "temperature": "neutral",
+      "tinting_strength": "very high",
+      "default": true,
+      "mixing_notes": "Very strong. Darkens but also dulls colours; yellow + black turns olive green. Prefer the complementary colour to darken bright colours."
+    },
+    {
+      "id": "orange",
+      "name": "Orange",
+      "family": "orange",
+      "typical_pigments": ["PO73", "PO62", "PO43"],
+      "display_hex": "#F07A1A",
+      "opacity": "semi-opaque",
+      "temperature": "warm",
+      "tinting_strength": "medium",
+      "default": false,
+      "mixing_notes": "Brighter than a red + yellow mix. Useful for sunsets and warm lights."
+    },
+    {
+      "id": "green",
+      "name": "Green",
+      "family": "green",
+      "typical_pigments": ["PG7", "PG36"],
+      "display_hex": "#1F8A4C",
+      "opacity": "transparent",
+      "temperature": "cool",
+      "tinting_strength": "very high",
+      "default": false,
+      "mixing_notes": "Often a phthalo green: very intense and artificial-looking straight from the tube. Warm it with yellow or a touch of red/brown for foliage."
+    },
+    {
+      "id": "violet",
+      "name": "Violet",
+      "family": "violet",
+      "typical_pigments": ["PV23", "PV19"],
+      "display_hex": "#6B3FA0",
+      "opacity": "semi-transparent",
+      "temperature": "cool",
+      "tinting_strength": "high",
+      "default": false,
+      "mixing_notes": "Gives clean purples and lilacs that cannot be obtained from a warm red and a blue."
+    },
+    {
+      "id": "burnt_sienna",
+      "name": "Burnt Sienna",
+      "family": "earth",
+      "typical_pigments": ["PBr7"],
+      "display_hex": "#8A3E1E",
+      "opacity": "semi-transparent",
+      "temperature": "warm",
+      "tinting_strength": "medium",
+      "default": false,
+      "mixing_notes": "Warm reddish brown. With blue it makes rich dark greys and near-blacks. Great for tree trunks, ground and warm shadows."
+    },
+    {
+      "id": "yellow_ochre",
+      "name": "Yellow Ochre",
+      "family": "earth",
+      "typical_pigments": ["PY42", "PY43"],
+      "display_hex": "#C69A3A",
+      "opacity": "opaque",
+      "temperature": "warm",
+      "tinting_strength": "medium",
+      "default": false,
+      "mixing_notes": "A muted, earthy yellow. Ideal for sand, dry grass, skin tones and natural-looking greens."
+    },
+    {
+      "id": "burnt_umber",
+      "name": "Burnt Umber",
+      "family": "earth",
+      "typical_pigments": ["PBr7"],
+      "display_hex": "#4E3222",
+      "opacity": "opaque",
+      "temperature": "neutral",
+      "tinting_strength": "high",
+      "default": false,
+      "mixing_notes": "Dark, cool-leaning brown. A softer alternative to black for darkening colours."
+    },
+    {
+      "id": "pink",
+      "name": "Pink",
+      "family": "pink",
+      "typical_pigments": ["PR122", "PV19", "PW6"],
+      "display_hex": "#E87AA4",
+      "opacity": "semi-opaque",
+      "temperature": "cool",
+      "tinting_strength": "medium",
+      "default": false,
+      "mixing_notes": "Often a magenta-based pink. Useful for flowers and sunset skies; mixed with blue gives cleaner violets."
+    },
+    {
+      "id": "turquoise",
+      "name": "Turquoise",
+      "family": "turquoise",
+      "typical_pigments": ["PB15:3", "PG7", "PW6"],
+      "display_hex": "#1FA5A8",
+      "opacity": "semi-opaque",
+      "temperature": "cool",
+      "tinting_strength": "high",
+      "default": false,
+      "mixing_notes": "Ideal for tropical water and bright skies near the horizon."
+    },
+    {
+      "id": "ultramarine_blue",
+      "name": "Ultramarine Blue",
+      "family": "blue",
+      "typical_pigments": ["PB29"],
+      "display_hex": "#2A3BA0",
+      "opacity": "transparent",
+      "temperature": "warm",
+      "tinting_strength": "medium",
+      "default": false,
+      "mixing_notes": "A warm (reddish) blue. Gives soft, natural greens and good violets. With burnt sienna or burnt umber it makes beautiful greys."
+    },
+    {
+      "id": "emerald_green",
+      "name": "Emerald Green",
+      "family": "green",
+      "typical_pigments": ["PG7", "PY3", "PW6"],
+      "display_hex": "#2BA66B",
+      "opacity": "semi-opaque",
+      "temperature": "cool",
+      "tinting_strength": "medium",
+      "default": false,
+      "mixing_notes": "A bright, light green. Usually needs to be calmed with a touch of red or brown for natural foliage."
+    }
+  ],
+  "complements": {
+    "red": ["green", "emerald_green", "primary_blue+primary_yellow"],
+    "orange": ["primary_blue", "ultramarine_blue"],
+    "yellow": ["violet", "primary_red+primary_blue"],
+    "green": ["primary_red", "burnt_sienna", "pink"],
+    "blue": ["orange", "burnt_sienna", "primary_red+primary_yellow"],
+    "violet": ["primary_yellow", "yellow_ochre"]
+  }
+}

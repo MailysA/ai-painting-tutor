@@ -1,0 +1,54 @@
+{
+  "brushes": [
+    {
+      "id": "flat",
+      "name": "Flat brush",
+      "shape": "Square tip with long bristles.",
+      "purpose": "Covering large areas quickly, straight edges, blocking in colour masses.",
+      "techniques": ["blocking_in", "gradient_blending", "dry_brush", "edges"],
+      "suitable_areas": ["background", "sky", "water", "large color masses", "buildings", "horizon lines"],
+      "beginner_tip": "Load the brush on both sides and use long, parallel strokes. Turn it on its edge to paint thin lines.",
+      "priority_order": 1
+    },
+    {
+      "id": "filbert",
+      "name": "Filbert brush",
+      "shape": "Flat brush with a rounded, oval tip.",
+      "purpose": "Soft edges, organic shapes, blending transitions, petals and clouds.",
+      "techniques": ["blocking_in", "soft_blending", "petal_strokes", "scumbling"],
+      "suitable_areas": ["clouds", "petals", "foliage masses", "rounded shapes", "shadows and volumes"],
+      "beginner_tip": "Press lightly and let the rounded tip make soft marks. Ideal when you are not sure about edges yet.",
+      "priority_order": 2
+    },
+    {
+      "id": "round",
+      "name": "Round brush",
+      "shape": "Round body that comes to a point.",
+      "purpose": "Lines of varying thickness, medium-sized shapes, stems and branches.",
+      "techniques": ["line_work", "stippling", "petal_strokes", "glazing"],
+      "suitable_areas": ["main shapes", "branches", "stems", "medium details", "outlines"],
+      "beginner_tip": "Press harder for a thick line and lift for a thin one. Keep the tip pointed by rolling it on the palette.",
+      "priority_order": 3
+    },
+    {
+      "id": "detail",
+      "name": "Detail brush",
+      "shape": "Very small round brush with a fine point.",
+      "purpose": "Fine details, highlights, small accents and signatures.",
+      "techniques": ["line_work", "highlights", "stippling"],
+      "suitable_areas": ["fine details", "highlights", "flower centres", "small reflections", "grass blades"],
+      "beginner_tip": "Use slightly more fluid paint (a drop of water) and rest your hand on a dry part of the canvas or a mahl stick.",
+      "priority_order": 4
+    },
+    {
+      "id": "fan",
+      "name": "Fan brush",
+      "shape": "Thin layer of bristles spread like a fan.",
+      "purpose": "Textures of foliage, grass, sea foam and soft blending.",
+      "techniques": ["texture_tapping", "dry_brush", "soft_blending"],
+      "suitable_areas": ["foliage", "grass", "sea foam", "tree textures", "soft cloud edges"],
+      "beginner_tip": "Use very little paint and tap or flick lightly. Wipe the brush often to keep the texture crisp.",
+      "priority_order": 5
+    }
+  ]
+}

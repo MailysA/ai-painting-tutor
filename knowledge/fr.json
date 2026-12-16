@@ -1,0 +1,264 @@
+{
+  "_note": "French display texts for the knowledge base. Keys are the stable ids used in the other knowledge files; anything missing falls back to English.",
+  "pigments": {
+    "primary_yellow": "Jaune primaire",
+    "primary_red": "Rouge primaire",
+    "primary_blue": "Bleu primaire",
+    "titanium_white": "Blanc de titane",
+    "black": "Noir",
+    "orange": "Orange",
+    "green": "Vert",
+    "violet": "Violet",
+    "burnt_sienna": "Terre de Sienne brûlée",
+    "yellow_ochre": "Ocre jaune",
+    "burnt_umber": "Terre d'ombre brûlée",
+    "pink": "Rose",
+    "turquoise": "Turquoise",
+    "ultramarine_blue": "Bleu outremer",
+    "emerald_green": "Vert émeraude"
+  },
+  "brushes": {
+    "flat": {
+      "name": "Pinceau plat",
+      "purpose": "Couvrir rapidement de grandes surfaces, faire des bords droits, poser les masses de couleur.",
+      "beginner_tip": "Chargez le pinceau des deux côtés et faites de longs traits parallèles. Tournez-le sur la tranche pour tracer des lignes fines."
+    },
+    "filbert": {
+      "name": "Pinceau langue de chat",
+      "purpose": "Bords doux, formes organiques, transitions fondues, pétales et nuages.",
+      "beginner_tip": "Appuyez légèrement et laissez la pointe arrondie faire des touches douces. Idéal quand vous n'êtes pas encore sûr de vos contours."
+    },
+    "round": {
+      "name": "Pinceau rond",
+      "purpose": "Lignes d'épaisseur variable, formes moyennes, tiges et branches.",
+      "beginner_tip": "Appuyez plus fort pour un trait épais, relâchez pour un trait fin. Gardez la pointe effilée en la roulant sur la palette."
+    },
+    "detail": {
+      "name": "Pinceau à détails",
+      "purpose": "Détails fins, rehauts de lumière, petites touches et signature.",
+      "beginner_tip": "Utilisez une peinture un peu plus fluide (une goutte d'eau) et posez votre main sur une partie sèche de la toile ou sur un appui-main."
+    },
+    "fan": {
+      "name": "Pinceau éventail",
+      "purpose": "Textures de feuillage, d'herbe, d'écume, et fondus légers.",
+      "beginner_tip": "Prenez très peu de peinture et tapotez ou effleurez légèrement. Essuyez souvent le pinceau pour garder une texture nette."
+    }
+  },
+  "techniques": {
+    "sketching": {
+      "name": "Esquisse légère",
+      "levels": {
+        "beginner": "Utilisez des formes simples (cercles, rectangles, lignes) et ne dessinez aucun détail.",
+        "intermediate": "Placez la ligne d'horizon, les grandes masses et le point focal en quelques traits assurés."
+      },
+      "common_mistakes": [
+        "Appuyer trop fort : les traits de crayon transparaissent sous les couches claires d'acrylique.",
+        "Dessiner les petits détails maintenant : ils seront recouverts de toute façon."
+      ]
+    },
+    "blocking_in": {
+      "name": "Mise en place des masses",
+      "levels": {
+        "beginner": "Remplissez la zone avec des traits réguliers, comme un coloriage. Ce n'est pas grave si cela paraît simple.",
+        "intermediate": "Variez légèrement la couleur à l'intérieur de chaque masse pour suggérer la lumière et éviter un aspect plat."
+      },
+      "common_mistakes": [
+        "Commencer par les détails avant d'avoir couvert les grandes masses.",
+        "Utiliser une peinture trop diluée : le grain de la toile apparaît.",
+        "Repasser au même endroit pendant que la peinture sèche, ce qui laisse des traces."
+      ]
+    },
+    "gradient_blending": {
+      "name": "Dégradé frais dans frais",
+      "levels": {
+        "beginner": "Travaillez vite, sur une petite zone. Posez les deux couleurs côte à côte, puis passez doucement sur la jonction avec un pinceau propre et à peine humide.",
+        "intermediate": "Gardez un vaporisateur à portée de main pour ralentir le séchage, et croisez vos coups de pinceau pour des transitions invisibles."
+      },
+      "common_mistakes": [
+        "Travailler une zone trop grande : l'acrylique sèche avant que vous puissiez fondre.",
+        "Revenir dans une zone à moitié sèche, ce qui crée des grumeaux.",
+        "Mettre trop d'eau, ce qui rend les couleurs inégales."
+      ]
+    },
+    "soft_blending": {
+      "name": "Fondu doux",
+      "levels": {
+        "beginner": "Avec un pinceau propre et sec, estompez légèrement le bord.",
+        "intermediate": "Combinez frottis et frais dans frais pour choisir quels bords restent nets et lesquels deviennent flous."
+      },
+      "common_mistakes": [
+        "Tout fondre : certains bords doivent rester nets.",
+        "Utiliser un pinceau chargé de peinture au lieu d'un pinceau propre et presque sec."
+      ]
+    },
+    "dry_brush": {
+      "name": "Brosse sèche",
+      "levels": {
+        "beginner": "Essuyez presque toute la peinture sur un essuie-tout, puis effleurez la zone.",
+        "intermediate": "Servez-vous du grain de la toile pour créer des scintillements sur l'eau ou de la texture sur le bois et la roche."
+      },
+      "common_mistakes": [
+        "Trop de peinture sur le pinceau : la texture devient un aplat.",
+        "Appuyer trop fort au lieu d'effleurer la surface."
+      ]
+    },
+    "scumbling": {
+      "name": "Frottis",
+      "levels": {
+        "beginner": "Prenez peu de peinture et faites de petits mouvements circulaires.",
+        "intermediate": "Utilisez-le pour unifier des zones et repousser des éléments au loin."
+      },
+      "common_mistakes": [
+        "Appliquer une couche trop épaisse qui cache les couleurs du dessous.",
+        "Faire un frottis sur une peinture encore fraîche, ce qui la salit."
+      ]
+    },
+    "glazing": {
+      "name": "Glacis",
+      "levels": {
+        "beginner": "Diluez fortement la couleur avec du médium (ou un peu d'eau) et appliquez une seule couche fine.",
+        "intermediate": "Utilisez les glacis pour approfondir les ombres et enrichir l'harmonie sans repeindre."
+      },
+      "common_mistakes": [
+        "Poser un glacis sur une peinture pas complètement sèche.",
+        "Faire un glacis trop foncé : superposez plutôt plusieurs couches fines."
+      ]
+    },
+    "petal_strokes": {
+      "name": "Touches en pétales",
+      "levels": {
+        "beginner": "Entraînez-vous d'abord sur papier : appuyer, tirer, relever.",
+        "intermediate": "Chargez le pinceau de deux valeurs pour obtenir lumière et ombre en un seul geste."
+      },
+      "common_mistakes": [
+        "Peindre tous les pétales de la même taille et dans la même direction.",
+        "Recharger le pinceau à chaque petite touche, ce qui aplatit la forme."
+      ]
+    },
+    "line_work": {
+      "name": "Tracé de lignes",
+      "levels": {
+        "beginner": "Diluez légèrement la peinture et tirez le pinceau vers vous en un seul mouvement fluide.",
+        "intermediate": "Variez la pression pour que les lignes s'affinent naturellement."
+      },
+      "common_mistakes": [
+        "Peinture trop épaisse : la ligne se casse ou fait des pâtés.",
+        "Lignes d'épaisseur constante qui paraissent raides."
+      ]
+    },
+    "stippling": {
+      "name": "Pointillé",
+      "levels": {
+        "beginner": "Tenez le pinceau bien droit et tapotez doucement.",
+        "intermediate": "Variez la taille et la densité des points pour modeler les volumes."
+      },
+      "common_mistakes": [
+        "Des points alignés en grille régulière.",
+        "Pinceau tenu à plat au lieu d'être droit."
+      ]
+    },
+    "texture_tapping": {
+      "name": "Texture tapotée",
+      "levels": {
+        "beginner": "Tapotez légèrement, changez souvent d'angle et ne couvrez pas tout.",
+        "intermediate": "Superposez plusieurs couches, du foncé au clair, pour donner de la profondeur au feuillage."
+      },
+      "common_mistakes": [
+        "Couvrir toute la zone uniformément : laissez des trous pour la profondeur.",
+        "Utiliser un seul vert ou une seule couleur partout."
+      ]
+    },
+    "highlights": {
+      "name": "Rehauts de lumière",
+      "levels": {
+        "beginner": "Mettez moins de rehauts que vous ne le pensez : quelques touches suffisent.",
+        "intermediate": "Teintez vos rehauts avec la couleur de la lumière de la scène plutôt qu'avec du blanc pur."
+      },
+      "common_mistakes": [
+        "Trop de rehauts, ce qui aplatit l'image.",
+        "Des rehauts en blanc pur là où une lumière teintée paraîtrait naturelle."
+      ]
+    },
+    "edges": {
+      "name": "Bords nets",
+      "levels": {
+        "beginner": "Utilisez du ruban de masquage pour les longues lignes droites si besoin.",
+        "intermediate": "Alternez bords nets et bords perdus pour guider le regard."
+      },
+      "common_mistakes": [
+        "Lignes tremblées parce qu'on peint trop lentement.",
+        "Tous les bords aussi nets, ce qui donne un effet découpé."
+      ]
+    }
+  },
+  "drying": {
+    "thin_layer": "Une couche fine d'acrylique est sèche au toucher en 10 à 20 minutes environ. Attendez que la surface ne soit plus fraîche au toucher avant de repeindre dessus.",
+    "thick_layer": "Une couche épaisse peut demander 1 heure ou plus. Vous pouvez utiliser un sèche-cheveux en position douce et froide, tenu à distance.",
+    "wet_in_wet": "Travaillez par petites zones : l'acrylique sèche vite. Une légère brume d'eau garde la peinture travaillable plus longtemps."
+  },
+  "families": {
+    "neutral_light": {"label": "blanc cassé", "notes": ["Teintez le blanc avec une infime touche de la couleur voisine pour le réchauffer ou le refroidir."]},
+    "grey": {"label": "gris", "notes": [
+      "Un gris vivant que les peintres préfèrent au noir + blanc. Plus de bleu = plus froid, plus de Sienne = plus chaud.",
+      "Un gris doux et naturel.",
+      "Un gris neutre et plat. Ajoutez le noir au blanc petit à petit : le noir est très puissant."
+    ]},
+    "near_black": {"label": "noir profond", "notes": [
+      "Un « noir chromatique » riche, plus naturel que le noir en tube.",
+      "Un sombre profond, chaud ou froid selon l'équilibre.",
+      "À utiliser avec parcimonie : il paraît vite plat sur de grandes surfaces."
+    ]},
+    "red": {"label": "rouge", "notes": [""]},
+    "pink": {"label": "rose", "notes": [
+      "",
+      "Un rouge chaud donne un rose saumoné. Un rose magenta froid ne peut pas être reproduit exactement avec ces peintures."
+    ]},
+    "orange": {"label": "orange", "notes": ["", "Partez du jaune et ajoutez le rouge progressivement."]},
+    "yellow": {"label": "jaune", "notes": [""]},
+    "ochre": {"label": "ocre / sable", "notes": [
+      "",
+      "",
+      "Ajoutez le bleu en toute petite touche : il sert seulement à éteindre le jaune orangé."
+    ]},
+    "brown": {"label": "brun", "notes": [
+      "Prenez plutôt de la terre d'ombre brûlée (ou mélangez les deux) pour un brun plus froid et plus foncé.",
+      "",
+      "",
+      "Mélanger les trois primaires donne du brun. Ajustez : plus de rouge = plus chaud, plus de bleu = plus foncé et plus froid."
+    ]},
+    "yellow_green": {"label": "vert-jaune", "notes": [
+      "",
+      "",
+      "Le bleu est très puissant : ajoutez-le au jaune en toutes petites quantités.",
+      ""
+    ]},
+    "green": {"label": "vert", "notes": [
+      "Partez du jaune et ajoutez le bleu petit à petit.",
+      "Donne un vert plus doux et plus naturel.",
+      "Le vert en tube seul paraît artificiel : le jaune le rend plus naturel.",
+      ""
+    ]},
+    "olive": {"label": "vert olive / sourd", "notes": [
+      "",
+      "",
+      "La touche de rouge calme le vert vers un ton olive.",
+      "Jaune + noir donne un vert olive étonnant. Ajoutez le noir très progressivement."
+    ]},
+    "turquoise": {"label": "turquoise", "notes": ["", "", "Surtout du bleu avec un peu de jaune ; ajoutez du blanc pour l'éclaircir."]},
+    "blue": {"label": "bleu", "notes": [
+      "Le bleu primaire est froid et très puissant : un tout petit peu suffit.",
+      "L'outremer est plus chaud et légèrement violacé."
+    ]},
+    "violet_blue": {"label": "bleu-violet profond", "notes": [
+      "",
+      "",
+      "Une infime touche de rouge pousse le bleu vers le violet, mais l'éteint aussi."
+    ]},
+    "violet": {"label": "violet", "notes": [
+      "",
+      "",
+      "Donne un violet sourd.",
+      "Un rouge chaud avec un bleu de type phtalo donne un violet terne et brunâtre. Un violet éclatant ne peut pas être reproduit de façon fiable avec ces peintures."
+    ]}
+  }
+}

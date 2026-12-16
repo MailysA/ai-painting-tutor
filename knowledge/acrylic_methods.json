@@ -1,0 +1,167 @@
+{
+  "techniques": {
+    "sketching": {
+      "name": "Light sketch",
+      "description": "Draw the main lines very lightly with a pencil or a very diluted paint.",
+      "levels": {
+        "beginner": "Use simple shapes (circles, rectangles, lines) and do not draw details.",
+        "intermediate": "Place the horizon, the main masses and the focal point with a few confident lines."
+      },
+      "common_mistakes": [
+        "Pressing too hard: graphite lines show through light acrylic layers.",
+        "Drawing small details now: they will be covered anyway."
+      ]
+    },
+    "blocking_in": {
+      "name": "Blocking in",
+      "description": "Cover large areas with flat, opaque colour without worrying about detail.",
+      "levels": {
+        "beginner": "Fill the area with even strokes, like colouring in. It is fine if it looks simple.",
+        "intermediate": "Vary the colour slightly inside each mass to suggest light and avoid a flat look."
+      },
+      "common_mistakes": [
+        "Starting with details before the big masses are covered.",
+        "Using paint too thin, so the canvas grain shows through.",
+        "Over-brushing the same spot while it is drying, which leaves streaks."
+      ]
+    },
+    "gradient_blending": {
+      "name": "Wet-in-wet gradient",
+      "description": "Blend two colours while both are still wet to create a smooth transition.",
+      "levels": {
+        "beginner": "Work quickly in a small area. Paint both colours side by side, then brush across the line gently with a clean, slightly damp brush.",
+        "intermediate": "Keep a spray bottle handy to slow drying, and use criss-cross strokes for invisible transitions."
+      },
+      "common_mistakes": [
+        "Working too large an area: acrylic dries before you can blend.",
+        "Going back into a half-dry area, which creates lumpy marks.",
+        "Using too much water, which makes the colours patchy."
+      ]
+    },
+    "soft_blending": {
+      "name": "Soft blending",
+      "description": "Soften the edges between shapes for a gentle, out-of-focus effect.",
+      "levels": {
+        "beginner": "Use a clean dry brush to lightly feather the edge.",
+        "intermediate": "Combine scumbling and wet-in-wet to control which edges stay sharp and which go soft."
+      },
+      "common_mistakes": [
+        "Blending everything: some edges should stay crisp.",
+        "Using a brush loaded with paint instead of a clean, slightly dry one."
+      ]
+    },
+    "dry_brush": {
+      "name": "Dry brush",
+      "description": "Drag a brush with very little paint over the surface to create broken texture.",
+      "levels": {
+        "beginner": "Wipe most of the paint off on a paper towel, then lightly brush over the area.",
+        "intermediate": "Use the canvas grain to create sparkle on water or texture on wood and rock."
+      },
+      "common_mistakes": [
+        "Too much paint on the brush: the texture becomes a flat area.",
+        "Pressing too hard instead of skimming the surface."
+      ]
+    },
+    "scumbling": {
+      "name": "Scumbling",
+      "description": "Scrub a thin, opaque, lighter layer over a dry darker one to soften or add atmosphere.",
+      "levels": {
+        "beginner": "Use little paint and small circular movements.",
+        "intermediate": "Use it to unify areas and push elements into the distance."
+      },
+      "common_mistakes": [
+        "Applying the layer too thickly and hiding the colours below.",
+        "Scumbling over wet paint, which only muddies it."
+      ]
+    },
+    "glazing": {
+      "name": "Glazing",
+      "description": "Apply a thin transparent layer of colour over a dry layer to adjust tone.",
+      "levels": {
+        "beginner": "Dilute the colour heavily with medium (or a little water) and apply one thin coat.",
+        "intermediate": "Use glazes to deepen shadows and enrich colour harmony without repainting."
+      },
+      "common_mistakes": [
+        "Glazing over paint that is not fully dry.",
+        "Making the glaze too dark: build up with several thin layers instead."
+      ]
+    },
+    "petal_strokes": {
+      "name": "Petal strokes",
+      "description": "Press and lift a brush to form a petal or leaf in a single stroke.",
+      "levels": {
+        "beginner": "Practise the movement on paper first: press, pull, lift.",
+        "intermediate": "Double-load the brush with two values to get light and shadow in one stroke."
+      },
+      "common_mistakes": [
+        "Painting petals all the same size and direction.",
+        "Reloading the brush for every tiny touch, which flattens the shape."
+      ]
+    },
+    "line_work": {
+      "name": "Line work",
+      "description": "Paint thin lines such as branches, stems and outlines.",
+      "levels": {
+        "beginner": "Thin the paint slightly and pull the brush toward you in one smooth motion.",
+        "intermediate": "Vary pressure to make lines taper naturally."
+      },
+      "common_mistakes": [
+        "Paint too thick, so the line breaks or blobs.",
+        "Lines of constant width that look stiff."
+      ]
+    },
+    "stippling": {
+      "name": "Stippling",
+      "description": "Dab the tip of the brush to create small dots and textures.",
+      "levels": {
+        "beginner": "Hold the brush upright and tap gently.",
+        "intermediate": "Vary dot size and density to model form."
+      },
+      "common_mistakes": [
+        "Dots in a regular grid pattern.",
+        "Brush held flat instead of upright."
+      ]
+    },
+    "texture_tapping": {
+      "name": "Texture tapping",
+      "description": "Tap a brush loaded with little paint to suggest foliage or foam.",
+      "levels": {
+        "beginner": "Tap lightly, change the angle often, and do not cover everything.",
+        "intermediate": "Build several layers from dark to light to create depth in foliage."
+      },
+      "common_mistakes": [
+        "Covering the whole area evenly: leave gaps for depth.",
+        "Using one single green or colour everywhere."
+      ]
+    },
+    "highlights": {
+      "name": "Highlights",
+      "description": "Add the lightest touches where light hits the subject.",
+      "levels": {
+        "beginner": "Use fewer highlights than you think: a few touches are enough.",
+        "intermediate": "Tint your highlights with the light colour of the scene rather than pure white."
+      },
+      "common_mistakes": [
+        "Too many highlights, which flattens the picture.",
+        "Pure white highlights where a tinted light colour would look natural."
+      ]
+    },
+    "edges": {
+      "name": "Crisp edges",
+      "description": "Use the flat edge of the brush for clean straight lines.",
+      "levels": {
+        "beginner": "Use masking tape for long straight lines if you need it.",
+        "intermediate": "Alternate crisp and lost edges to guide the eye."
+      },
+      "common_mistakes": [
+        "Wobbly lines from painting too slowly.",
+        "Every edge equally sharp, which looks cut out."
+      ]
+    }
+  },
+  "drying": {
+    "thin_layer": "Thin acrylic layers are touch-dry in about 10–20 minutes. Wait until the surface no longer feels cool before painting over it.",
+    "thick_layer": "Thick layers can take 1 hour or more. You can use a hairdryer on a low, cool setting held at a distance.",
+    "wet_in_wet": "Work in small sections: acrylic dries fast. A light mist of water keeps the paint workable longer."
+  }
+}
