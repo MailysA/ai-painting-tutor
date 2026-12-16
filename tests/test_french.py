@@ -101,6 +101,9 @@ def test_saved_course_follows_language(tmp_path):
     assert len(fr["steps"]) == len(en["steps"])
     # Same illustrations, same recipes, French words.
     assert [s["stage_image"] for s in fr["steps"]] == [s["stage_image"] for s in en["steps"]]
+    # Picture-driven course: each step stays bound to the same picture.
+    assert en["steps"][0]["stage_position"] == -1
+    assert [s["stage_position"] for s in fr["steps"]] == [s["stage_position"] for s in en["steps"]]
     assert [[(c["pigment_id"], c["parts"]) for c in m["components"]] for m in fr["palette_mixes"].values()] == \
            [[(c["pigment_id"], c["parts"]) for c in m["components"]] for m in en["palette_mixes"].values()]
     for s in fr["steps"]:

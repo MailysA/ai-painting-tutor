@@ -3,16 +3,20 @@
 from __future__ import annotations
 
 import logging
+from pathlib import Path
+
+from PIL import Image
 
 from backend.config import get_settings
 from backend.schemas.artwork import ArtworkAnalysis
 from backend.schemas.course import Course, CourseStatus
 from backend.schemas.materials import Materials
-from backend.services import color_engine, course_generator, storage, vision_analyzer
+from backend.services import color_engine, course_generator, stage_plan, storage, vision_analyzer
 from backend.services.inverse_painting import (
     InversePaintingError,
     MockInversePaintingProvider,
     ReconstructionResult,
+    StageImage,
     get_inverse_painting_provider,
 )
 from backend.services.llm import get_llm
@@ -20,9 +24,22 @@ from backend.services.texts import tr
 
 log = logging.getLogger(__name__)
 
+CANVAS_LONG_SIDE_CM = 40
+
+
+def fit_canvas(artwork_id: str, materials: Materials) -> Materials:
+    """The canvas is not asked: its long side is fixed and the short side follows the artwork's
+    proportions, so positions in cm match the pictures without any stretching."""
+    with Image.open(storage.artwork_image_path(artwork_id)) as img:
+        w, h = img.size
+    short = max(10, round(CANVAS_LONG_SIDE_CM * min(w, h) / max(w, h)))
+    cw, ch = (CANVAS_LONG_SIDE_CM, short) if w >= h else (short, CANVAS_LONG_SIDE_CM)
+    return materials.model_copy(update={"canvas_width_cm": cw, "canvas_height_cm": ch})
+
 
 def get_or_create_analysis(artwork_id: str, materials: Materials) -> ArtworkAnalysis:
     rec = storage.get_artwork(artwork_id)
+    materials = fit_canvas(artwork_id, materials)
     # Offline analyses are cheap and deterministic: always rebuild them so they follow the current
     # wording (older ones were English-only even when French was requested).
     if rec.analysis is None or rec.analysis.language != materials.language or rec.analysis.source == "mock":
@@ -38,6 +55,33 @@ def _reconstruct(image_path, out_dir, num_stages, lang: str = "en") -> tuple[Rec
         log.error("Inverse Painting unavailable, using preview stages: %s", exc)
         msg = tr("st_recon_down", lang)
         return MockInversePaintingProvider().reconstruct(image_path, out_dir, num_stages), msg
+
+
+def _regions(stages: list[StageImage]) -> list[stage_plan.StageRegion]:
+    try:
+        return stage_plan.stage_regions([s.image_path for s in stages], [s.mask_path for s in stages],
+                                        [s.prompt for s in stages])
+    except OSError:
+        log.exception("Could not analyse the reconstructed pictures; using the generic plan")
+        return []
+
+
+def _attach_pictures(steps: list, stages: list[StageImage], base: Path, source: str, sketch: Path | None) -> None:
+    """Each step shows the picture it was written from (stage_position), or, for generic steps,
+    pictures spread evenly across the progression."""
+    for i, step in enumerate(steps):
+        if step.stage_position == -1 and sketch is not None:
+            step.stage_image, step.stage_mask, step.stage_prompt = str(sketch.relative_to(base)), None, None
+            step.stage_source = "generated"
+            continue
+        if step.stage_position is not None and 0 <= step.stage_position < len(stages):
+            stage = stages[step.stage_position]
+        else:
+            stage = stages[course_generator.stage_index_for_step(i, len(steps), len(stages))]
+        step.stage_image = str(stage.image_path.relative_to(base))
+        step.stage_mask = str(stage.mask_path.relative_to(base)) if stage.mask_path else None
+        step.stage_prompt = stage.prompt
+        step.stage_source = source
 
 
 def _set_status(course: Course, status: CourseStatus, message: str) -> None:
@@ -69,21 +113,95 @@ def run_course(course_id: str) -> Course:
         _set_status(course, CourseStatus.running, tr("st_writing", lang))
         llm = get_llm()
         image = vision_analyzer.image_bytes(image_path) if llm else None
+        regions = _regions(recon.stages)
         steps, msg = course_generator.generate_steps(
-            course.analysis, course.materials, course.palette_mixes, len(recon.stages), llm, image
+            course.analysis, course.materials, course.palette_mixes, len(recon.stages), llm, image, regions
         )
         if msg:
             messages.append(msg)
-        for i, step in enumerate(steps):
-            stage = recon.stages[course_generator.stage_index_for_step(i, len(steps), len(recon.stages))]
-            base = storage.course_dir(course_id)
-            step.stage_image = str(stage.image_path.relative_to(base))
-            step.stage_mask = str(stage.mask_path.relative_to(base)) if stage.mask_path else None
-            step.stage_prompt = stage.prompt
-            step.stage_source = recon.source
+        course.generated_by = {
+            "llm": f"{llm.name}:{llm.model}" if llm and not msg else "offline",
+            "reconstruction": recon.source,
+            "num_stages": str(len(recon.stages)),
+        }
+        sketch = None
+        if any(s.stage_position == -1 for s in steps):
+            size = Image.open(recon.stages[0].image_path).size
+            sketch = stage_plan.sketch_image(image_path, size, stages_dir / "sketch.png")
+        _attach_pictures(steps, recon.stages, storage.course_dir(course_id), recon.source, sketch)
         course.steps = steps
         _set_status(course, CourseStatus.done, " ".join(messages))
     except Exception as exc:  # surface any failure to the UI instead of leaving the job "running"
         log.exception("Course %s failed", course_id)
         _set_status(course, CourseStatus.failed, tr("st_failed", lang, error=exc))
     return course
+
+
+class NotRelocalizableError(ValueError):
+    """The course text was written by an AI provider: it cannot be rebuilt offline in another language."""
+
+
+def relocalize_course(course_id: str, lang: str) -> Course:
+    """Rewrites an offline (template) course in another language.
+
+    Offline courses are deterministic: the analysis, colour mixes and steps are rebuilt from the same
+    image and materials, so only the wording changes. Illustrations, step count and progress are kept.
+    """
+    course = storage.get_course(course_id)
+    if course.status != CourseStatus.done:
+        raise NotRelocalizableError("The course is not ready yet.")
+    if course.analysis is None or course.analysis.source != "mock":
+        if course.materials.language == lang:
+            return course
+        raise NotRelocalizableError("This course was written by the AI teacher; create it again in the other language.")
+    # Courses made before the offline mode was translated are tagged "fr" but written in English:
+    # the fixed offline subject line tells whether the text really is in the requested language.
+    if course.materials.language == lang and course.analysis.subject == tr("mock_subject", lang):
+        return course
+
+    materials = course.materials.model_copy(update={"language": lang})
+    image_path = storage.artwork_image_path(course.artwork_id)
+    analysis = vision_analyzer.mock_analysis(vision_analyzer.measure_colors(image_path, lang=lang), lang)
+    palette = color_engine.build_palette([(c.hex, c.name) for c in analysis.dominant_colors], materials.pigment_ids, lang)
+    if any(s.stage_position is not None for s in course.steps):
+        # Written from the pictures: rebuild the same steps from the same pictures.
+        base = storage.course_dir(course_id)
+        stages = _stages_on_disk(base / "stages", {s.stage_position: s.stage_prompt for s in course.steps})
+        source = next((s.stage_source for s in course.steps if s.stage_position not in (None, -1)), "none")
+        steps = course_generator.stage_steps(analysis, materials, palette, _regions(stages))
+        sketch = base / "stages" / "sketch.png"
+        _attach_pictures(steps, stages, base, source, sketch if sketch.exists() else None)
+        course.materials, course.analysis, course.palette_mixes, course.steps = materials, analysis, palette, steps
+        course.reconstruction_disclaimer = tr("disclaimer", lang)
+        course.status_message = tr("st_offline", lang)
+        storage.save_course(course)
+        return course
+    steps = course_generator.template_steps(analysis, materials, palette)
+
+    # Keep the illustrations: same position when the step count is unchanged, else spread them again.
+    old = course.steps
+    stages = list(dict.fromkeys((s.stage_image, s.stage_mask, s.stage_prompt, s.stage_source) for s in old))
+    for i, step in enumerate(steps):
+        if len(old) == len(steps):
+            src = old[i]
+            stage = (src.stage_image, src.stage_mask, src.stage_prompt, src.stage_source)
+        elif stages:
+            stage = stages[course_generator.stage_index_for_step(i, len(steps), len(stages))]
+        else:
+            continue
+        step.stage_image, step.stage_mask, step.stage_prompt, step.stage_source = stage
+
+    course.materials, course.analysis, course.palette_mixes, course.steps = materials, analysis, palette, steps
+    course.reconstruction_disclaimer = tr("disclaimer", lang)
+    course.status_message = tr("st_offline", lang)
+    storage.save_course(course)
+    return course
+
+
+def _stages_on_disk(stages_dir: Path, prompts: dict) -> list[StageImage]:
+    """The reconstructed pictures saved for a course, in order (stage_00.png, stage_01.png...)."""
+    stages = []
+    for i, img in enumerate(sorted(stages_dir.glob("stage_*.png"))):
+        mask = stages_dir / img.name.replace("stage_", "mask_")
+        stages.append(StageImage(index=i, image_path=img, mask_path=mask if mask.exists() else None, prompt=prompts.get(i)))
+    return stages

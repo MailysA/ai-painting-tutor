@@ -1,0 +1,104 @@
+"""Picture-driven steps: each step describes what its own reconstructed picture changes."""
+
+from pathlib import Path
+
+from PIL import Image, ImageDraw
+
+from backend.schemas.materials import Materials
+from backend.services import color_engine, course_generator, stage_plan, vision_analyzer
+from tests.test_course_generator import FakeLLM, _llm_step
+from tests.test_french import ENGLISH
+
+BLANK = (226, 220, 218)  # the model's light grey-pink starting canvas, not pure white
+W, H = 240, 320  # portrait, like the forest painting that went wrong
+
+
+def _stages(tmp_path: Path) -> list[Path]:
+    """sky (top) -> + ground (bottom) -> nothing new -> + red house (middle right)."""
+    img = Image.new("RGB", (W, H), BLANK)
+    draw = ImageDraw.Draw(img)
+    paths = []
+
+    def save(i):
+        p = tmp_path / f"stage_{i}.png"
+        img.save(p)
+        paths.append(p)
+
+    draw.rectangle([0, 0, W, int(H * 0.4)], fill=(70, 120, 200))
+    save(0)
+    draw.rectangle([0, int(H * 0.7), W, H], fill=(60, 130, 60))
+    save(1)
+    save(2)  # identical: the model changed nothing visible
+    draw.rectangle([int(W * 0.6), int(H * 0.45), int(W * 0.9), int(H * 0.65)], fill=(190, 40, 40))
+    save(3)
+    return paths
+
+
+def test_regions_follow_what_each_picture_changes(tmp_path):
+    regions = stage_plan.stage_regions(_stages(tmp_path), labels=["Sky", "Grass", "Tree", "House"])
+    assert [r.position for r in regions] == [0, 1, 3]  # the unchanged picture is skipped
+    sky, grass, house = regions
+    # The first picture is compared with the model's grey canvas, so only the sky counts.
+    assert sky.bbox[1] == 0 and sky.bbox[3] < 0.5 and sky.coverage < 0.5
+    assert grass.bbox[1] > 0.6 and grass.bbox[3] == 1
+    assert house.bbox[0] > 0.5 and 0.4 < house.center[1] < 0.7
+    assert house.label == "House"
+    r, g, b = Image.new("RGB", (1, 1), house.colors[0]).getpixel((0, 0))
+    assert r > 150 and g < 90 and b < 90  # the house is red
+
+
+def test_sketch_is_a_light_drawing(tmp_path):
+    ref = _stages(tmp_path)[-1]
+    out = stage_plan.sketch_image(ref, (W, H), tmp_path / "sketch.png")
+    img = Image.open(out).convert("L")
+    assert img.size == (W, H)
+    assert sum(img.getdata()) / (W * H) > 200  # mostly paper
+
+
+def _course(tmp_path, lang="en", **materials):
+    stages = _stages(tmp_path)
+    m = Materials(language=lang, **materials)
+    analysis = vision_analyzer.analyze(stages[-1], m, llm=None)
+    palette = color_engine.build_palette([(c.hex, c.name) for c in analysis.dominant_colors], m.pigment_ids, lang)
+    regions = stage_plan.stage_regions(stages, labels=["Sky", "Grass", "Tree", "House"])
+    return analysis, m, palette, regions
+
+
+def test_one_step_per_picture(tmp_path):
+    analysis, m, palette, regions = _course(tmp_path, brush_ids=["flat", "round", "detail"])
+    before = set(palette)
+    steps = course_generator.stage_steps(analysis, m, palette, regions)
+    assert course_generator.MIN_STEPS <= len(steps) <= course_generator.MAX_STEPS
+    assert [s.number for s in steps] == list(range(1, len(steps) + 1))
+    assert steps[0].stage_position == -1  # composition sketch
+    assert [s.stage_position for s in steps[1:4]] == [0, 1, 3]
+    assert steps[1].title.startswith("Sky") and steps[2].title.startswith("Grass")
+    assert steps[3].title.startswith("House")
+    # Positions never go backwards, so the pictures never "rewind".
+    positions = [s.stage_position for s in steps]
+    assert positions == sorted(positions)
+    for s in steps:
+        assert s.brush_id in m.brush_ids
+        assert set(s.color_keys) <= set(palette)
+    # The red of the house was not in the analysis: a recipe is added for it, never invented freely.
+    assert set(palette) >= before
+    assert any(palette[k].target_hex for k in steps[3].color_keys)
+
+
+def test_picture_steps_in_french(tmp_path):
+    analysis, m, palette, regions = _course(tmp_path, lang="fr")
+    steps = course_generator.stage_steps(analysis, m, palette, regions)
+    assert steps[1].title.startswith("Ciel") and steps[2].title.startswith("Herbe")
+    for s in steps:
+        text = " ".join([s.title, s.objective, s.area, *s.instructions, s.expected_result])
+        assert not ENGLISH.search(text), text
+
+
+def test_llm_must_write_one_step_per_picture(tmp_path):
+    analysis, m, palette, regions = _course(tmp_path, brush_ids=["flat", "round"])
+    wrong = {"steps": [_llm_step() for _ in range(9)]}
+    right = {"steps": [_llm_step() for _ in range(len(regions) + 1)]}
+    llm = FakeLLM([wrong, right])
+    steps, msg = course_generator.generate_steps(analysis, m, palette, 4, llm, regions=regions)
+    assert llm.calls == 2 and msg == ""
+    assert [s.stage_position for s in steps] == [-1, 0, 1, 3]

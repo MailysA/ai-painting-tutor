@@ -17,10 +17,12 @@ from backend.schemas.artwork import ArtworkAnalysis
 from backend.schemas.course import CourseStep, MixRecipe
 from backend.schemas.materials import Materials, PaintingLevel
 from backend.services import knowledge
+from backend.services import color_engine
 from backend.services.color_engine import hex_to_hls
 from backend.services.llm import LLMError, LLMProvider
-from backend.services.texts import tr
-from backend.services.vision_analyzer import analysis_to_prompt_json
+from backend.services.stage_plan import StageRegion
+from backend.services.texts import label_key, model_label, tr
+from backend.services.vision_analyzer import analysis_to_prompt_json, plain_name
 
 log = logging.getLogger(__name__)
 
@@ -107,6 +109,13 @@ def _lightness(mix: MixRecipe) -> float:
     return hex_to_hls(mix.target_hex)[1]
 
 
+def _canvas_marks(materials: Materials) -> dict[str, str]:
+    """Canvas size and its thirds, in cm, for the composition step."""
+    w, h = materials.canvas_width_cm, materials.canvas_height_cm
+    return dict(w=f"{w:g}", h=f"{h:g}", w1=f"{round(w / 3)}", w2=f"{round(2 * w / 3)}",
+                h1=f"{round(h / 3)}", h2=f"{round(2 * h / 3)}")
+
+
 def _canvas_hint(materials: Materials, region: str) -> str:
     h = materials.canvas_height_cm
     third = round(h / 3)
@@ -163,7 +172,6 @@ def template_steps(analysis: ArtworkAnalysis, materials: Materials, palette: dic
     mid = min(palette, key=lambda k: abs(_lightness(palette[k]) - 0.6))
 
     lang = materials.language
-    w, h = f"{materials.canvas_width_cm:g}", f"{materials.canvas_height_cm:g}"
 
     def region_keys(text: str, fallback_index: int) -> tuple[list[str], str]:
         t = text.split("(")[0].lower()  # ignore colour names like "(light red)"
@@ -183,7 +191,7 @@ def template_steps(analysis: ArtworkAnalysis, materials: Materials, palette: dic
         area=tr("s_sketch_area", lang, composition=analysis.composition),
         technique="sketching", keys=[mid],
         expected=tr("s_sketch_expected", lang),
-        extra=[tr("s_sketch_thirds", lang, w=w, h=h),
+        extra=[tr("s_sketch_thirds", lang, **_canvas_marks(materials)),
                tr("s_sketch_only", lang, elements=", ".join(analysis.main_elements[:5]))],
     )]
     for i, item in enumerate(analysis.painting_order[:7]):
@@ -230,11 +238,157 @@ def template_steps(analysis: ArtworkAnalysis, materials: Materials, palette: dic
     ]
 
 
+# --------------------------------------------------------------------------- steps written from the pictures
+
+SMOOTH_LABELS = {"sky", "water", "sea", "ocean", "lake", "river", "background", "mist", "fog"}
+
+
+def _palette_key(hex_: str, palette: dict[str, MixRecipe], materials: Materials) -> str:
+    """Key of the palette colour closest to hex_, adding a new mix when none is close enough."""
+    def dist(a: str, b: str) -> float:
+        ra, ga, ba = (int(a[i : i + 2], 16) for i in (1, 3, 5))
+        rb, gb, bb = (int(b[i : i + 2], 16) for i in (1, 3, 5))
+        return ((ra - rb) * 0.3) ** 2 + ((ga - gb) * 0.59) ** 2 + ((ba - bb) * 0.11) ** 2
+    if palette:
+        best = min(palette, key=lambda k: dist(palette[k].target_hex, hex_))
+        if dist(palette[best].target_hex, hex_) < 22 ** 2:
+            return best
+    key = f"c{len(palette) + 1}"
+    while key in palette:
+        key = f"c{int(key[1:]) + 1}"
+    lang = materials.language
+    palette[key] = color_engine.mix(hex_, materials.pigment_ids, plain_name(hex_, lang), lang)
+    return key
+
+
+def _zone(region: StageRegion, lang: str) -> str:
+    x0, y0, x1, y1 = region.bbox
+    if (y1 - y0) > 0.8 and (x1 - x0) > 0.8:
+        return tr("zone_whole", lang)
+    cx, cy = region.center
+    zone = tr("zone_top" if cy < 0.36 else "zone_bottom" if cy > 0.64 else "zone_middle", lang)
+    if x1 - x0 < 0.6:
+        side = tr("side_left" if cx < 0.36 else "side_right" if cx > 0.64 else "side_centre", lang)
+        zone = f"{zone}, {side}"
+    return zone
+
+
+def _where(region: StageRegion, materials: Materials) -> str:
+    lang = materials.language
+    w, h = materials.canvas_width_cm, materials.canvas_height_cm
+    x0, y0, x1, y1 = region.bbox
+    common = dict(zone=_zone(region, lang), y0=round(y0 * h), y1=round(y1 * h), pct=max(1, round(region.coverage * 100)))
+    if x0 < 0.08 and x1 > 0.92:
+        return tr("ss_where_full", lang, **common)
+    return tr("ss_where_part", lang, x0=round(x0 * w), x1=round(x1 * w), **common)
+
+
+def _region_technique(key: str, pass_n: int, region: StageRegion) -> str:
+    if pass_n == 1:
+        if key in SMOOTH_LABELS:
+            return "gradient_blending"
+        return "blocking_in" if region.coverage > 0.2 else technique_for(key, "blocking_in")
+    if region.coverage < 0.06:
+        return "highlights" if region.lightness > 0.7 else "line_work"
+    tech = technique_for(key, "scumbling")
+    return {"gradient_blending": "soft_blending", "blocking_in": "scumbling"}.get(tech, tech)
+
+
+def stage_steps(analysis: ArtworkAnalysis, materials: Materials, palette: dict[str, MixRecipe],
+                regions: list[StageRegion]) -> list[CourseStep]:
+    """One step per reconstructed picture, describing what that picture adds (area, colours,
+    technique), after a composition step. May add colours to `palette` (in place) when a picture
+    uses a colour the analysis did not list."""
+    lang = materials.language
+    regions = regions[: MAX_STEPS - 1]
+
+    mid = min(palette, key=lambda k: abs(_lightness(palette[k]) - 0.6)) if palette else None
+    sketch = _make_step(
+        1, tr("s_sketch_title", lang), tr("s_sketch_obj", lang),
+        tr("s_sketch_area", lang, composition=analysis.composition), "sketching", [mid] if mid else [],
+        materials, palette, tr("s_sketch_expected", lang),
+        [tr("s_sketch_thirds", lang, **_canvas_marks(materials)), tr("ss_sketch_picture", lang)],
+    )
+    sketch.stage_position = -1
+    steps = [sketch]
+
+    passes: dict[str, int] = {}
+    for region in regions:
+        raw = region.label or ""
+        if raw:
+            title_label, phrase = model_label(raw, lang)
+            key = label_key(raw.split(",")[-1])  # the latest thing painted drives the technique
+        else:
+            title_label = _zone(region, lang)
+            phrase = title_label[0].lower() + title_label[1:]
+            key = ""
+        group = raw.lower() or title_label
+        passes[group] = passes.get(group, 0) + 1
+        n = passes[group]
+        pass_name = tr(f"pass_{n}", lang) if n <= 3 else tr("pass_n", lang, n=n)
+        technique = _region_technique(key, n, region)
+        # One recipe per colour name: two close shades both called "orange" would only confuse.
+        by_name: dict[str, str] = {}
+        for c in region.colors:
+            k = _palette_key(c, palette, materials)
+            by_name.setdefault(palette[k].target_name.lower(), k)
+        keys = list(by_name.values())
+        extra = [_where(region, materials), tr("ss_compare", lang)]
+        if n > 1:
+            extra.append(tr("ss_layer_tip", lang))
+        step = _make_step(
+            len(steps) + 1, tr("ss_title", lang, label=title_label, pass_name=pass_name),
+            tr("ss_obj_first" if n == 1 else "ss_obj_more", lang, label_l=phrase),
+            _where(region, materials), technique, keys, materials, palette,
+            tr("ss_expected", lang, label=title_label), extra,
+        )
+        # The area is already the first extra line: keep it in "area" only.
+        step.instructions = [i for i in step.instructions if i != step.area]
+        step.stage_position = region.position
+        steps.append(step)
+
+    # Too few pictures (the model stopped early): finish with closing steps on the last picture,
+    # keeping their natural order (refine -> shadows -> details -> final adjustments).
+    last = regions[-1].position if regions else None
+    by_light = sorted(palette, key=lambda k: _lightness(palette[k]))
+    details_area = ", ".join(analysis.important_details) or tr("s_details_area", lang)
+    closing = [
+        ("s_shadow_title", "s_shadow_obj", analysis.shadows, "glazing", by_light[:2], "s_shadow_expected", []),
+        ("s_details_title", "s_details_obj", details_area, "line_work", by_light[:1] + by_light[-1:], "s_details_expected", []),
+        ("s_final_title", "s_final_obj", analysis.lighting, "highlights", by_light[-2:], "s_final_expected",
+         [tr("s_final_step_back", lang)]),
+    ]
+    need = MIN_STEPS - len(steps)
+    refine = ("s_refine_title", "s_refine_obj", analysis.middle_ground, "soft_blending", list(palette)[:3], "s_refine_expected", [])
+    for t_key, o_key, area, tech, keys, e_key, extra in ([refine] * max(0, need - 3) + closing)[-need:] if need > 0 else []:
+        step = _make_step(len(steps) + 1, tr(t_key, lang), tr(o_key, lang), area, tech, keys, materials, palette,
+                          tr(e_key, lang), extra)
+        step.stage_position = last
+        steps.append(step)
+    return steps
+
+
 # --------------------------------------------------------------------------- LLM path
 
 
+def _illustrations(materials: Materials, regions: list[StageRegion] | None, num_stages: int) -> tuple[str, str]:
+    """(illustrations section, step count rule) of the course prompt."""
+    if not regions:
+        return (f"The app has {num_stages} reconstructed progression images, shown in order across your steps.",
+                f"Write {MIN_STEPS}–{MAX_STEPS} steps.")
+    en = materials.model_copy(update={"language": "en"})
+    lines = ["Each step is shown next to ONE picture. Step 1 is the composition sketch. Each following "
+             "step shows the canvas after this change (measured on the pictures):"]
+    for i, r in enumerate(regions, start=2):
+        label = f"the model labelled it \"{r.label}\"; " if r.label else ""
+        lines.append(f"- Step {i}: {label}{_where(r, en)} Colours of the change: {', '.join(r.colors) or 'n/a'}.")
+    return "\n".join(lines), (f"Write EXACTLY {len(regions) + 1} steps, in this order: step 1 = composition sketch, "
+                              "then one step per picture above, describing ONLY the change that picture shows.")
+
+
 def llm_steps(analysis: ArtworkAnalysis, materials: Materials, palette: dict[str, MixRecipe],
-              num_stages: int, llm: LLMProvider, image: bytes | None = None) -> list[CourseStep]:
+              num_stages: int, llm: LLMProvider, image: bytes | None = None,
+              regions: list[StageRegion] | None = None) -> list[CourseStep]:
     brushes = knowledge.brushes()
     palette_txt = "\n".join(
         f"- {k}: {m.target_name} ({m.target_hex}) → {m.proportions}"
@@ -242,6 +396,8 @@ def llm_steps(analysis: ArtworkAnalysis, materials: Materials, palette: dict[str
         for k, m in palette.items()
     )
     brushes_txt = "\n".join(f"- {b}: {brushes[b].name} — {brushes[b].purpose}" for b in materials.brush_ids)
+    regions = regions[: MAX_STEPS - 1] if regions else None
+    illustrations, count_rule = _illustrations(materials, regions, num_stages)
     prompt = (
         (get_settings().prompts_dir / "course_generation.md").read_text(encoding="utf-8")
         .replace("{{LEVEL}}", materials.level.value)
@@ -249,9 +405,8 @@ def llm_steps(analysis: ArtworkAnalysis, materials: Materials, palette: dict[str
         .replace("{{ANALYSIS}}", analysis_to_prompt_json(analysis))
         .replace("{{PALETTE}}", palette_txt)
         .replace("{{BRUSHES}}", brushes_txt)
-        .replace("{{NUM_STAGES}}", str(num_stages))
-        .replace("{{MIN_STEPS}}", str(MIN_STEPS))
-        .replace("{{MAX_STEPS}}", str(MAX_STEPS))
+        .replace("{{ILLUSTRATIONS}}", illustrations)
+        .replace("{{STEP_COUNT_RULE}}", count_rule)
         .replace("{{LANGUAGE}}", {"en": "English", "fr": "French"}[materials.language])
     )
     system = "You are an acrylic painting teacher. You reply with JSON only."
@@ -259,9 +414,16 @@ def llm_steps(analysis: ArtworkAnalysis, materials: Materials, palette: dict[str
     for _ in range(2):
         try:
             course = LLMCourse.model_validate(llm.complete_json(system, prompt, image=image))
-            if not MIN_STEPS <= len(course.steps) <= MAX_STEPS:
+            if regions:
+                if len(course.steps) != len(regions) + 1:
+                    raise LLMError(f"Expected exactly {len(regions) + 1} steps, got {len(course.steps)}.")
+            elif not MIN_STEPS <= len(course.steps) <= MAX_STEPS:
                 raise LLMError(f"Expected {MIN_STEPS}-{MAX_STEPS} steps, got {len(course.steps)}.")
-            return [_enforce(n, s, materials, palette) for n, s in enumerate(course.steps, start=1)]
+            steps = [_enforce(n, s, materials, palette) for n, s in enumerate(course.steps, start=1)]
+            if regions:
+                for step, position in zip(steps, [-1] + [r.position for r in regions]):
+                    step.stage_position = position
+            return steps
         except (LLMError, ValidationError) as exc:
             last_err = exc
             log.warning("Course generation attempt failed: %s", exc)
@@ -292,12 +454,18 @@ def stage_index_for_step(step_idx: int, num_steps: int, num_stages: int) -> int:
 
 
 def generate_steps(analysis: ArtworkAnalysis, materials: Materials, palette: dict[str, MixRecipe],
-                   num_stages: int, llm: LLMProvider | None, image: bytes | None = None) -> tuple[list[CourseStep], str]:
-    """Returns (steps, message). Falls back to the template if the LLM fails."""
+                   num_stages: int, llm: LLMProvider | None, image: bytes | None = None,
+                   regions: list[StageRegion] | None = None) -> tuple[list[CourseStep], str]:
+    """Returns (steps, message). With `regions` (what each reconstructed picture changes), every
+    step is written from its own picture; steps then carry `stage_position`. Falls back to the
+    offline steps if the LLM fails."""
+    def offline() -> list[CourseStep]:
+        return stage_steps(analysis, materials, palette, regions) if regions else template_steps(analysis, materials, palette)
+
     if llm is None:
-        return template_steps(analysis, materials, palette), tr("st_offline", materials.language)
+        return offline(), tr("st_offline", materials.language)
     try:
-        return llm_steps(analysis, materials, palette, num_stages, llm, image), ""
+        return llm_steps(analysis, materials, palette, num_stages, llm, image, regions), ""
     except LLMError as exc:
-        log.error("Falling back to template course: %s", exc)
-        return template_steps(analysis, materials, palette), tr("st_llm_down", materials.language)
+        log.error("Falling back to offline course: %s", exc)
+        return offline(), tr("st_llm_down", materials.language)

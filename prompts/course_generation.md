@@ -15,12 +15,13 @@ yourself: the app displays the recipe next to each step.
 {{BRUSHES}}
 
 ## Illustrations
-The app has {{NUM_STAGES}} reconstructed progression images, shown in order across your steps.
+{{ILLUSTRATIONS}}
 They are a plausible reconstruction, not the artist's real process: never present them as such.
 
 ## Instructions
 - Write every text value in {{LANGUAGE}} (JSON keys, brush ids and colour keys stay as given).
-- Write {{MIN_STEPS}}–{{MAX_STEPS}} steps, adapted to THIS painting (name its actual elements:
+- {{STEP_COUNT_RULE}}
+- Steps must be adapted to THIS painting (name its actual elements:
   never write instructions that could apply to any painting).
 - Typical progression: canvas preparation & composition sketch, background, large colour masses,
   main shapes, shadows & volumes, mid-level details, foreground, fine details, final adjustments.

@@ -189,13 +189,6 @@ def page_materials() -> None:
     brush_ids = st.pills(t("your_brushes"), list(br), selection_mode="multi",
                          default=prev.get("brush_ids", ["flat", "round", "detail"]), format_func=br.get)
 
-    st.subheader(t("your_canvas"))
-    presets = {"30 × 40 cm": (30, 40), "40 × 50 cm": (40, 50), "50 × 70 cm": (50, 70), "custom": None}
-    c1, c2, c3 = st.columns([2, 1, 1], vertical_alignment="bottom")
-    preset = c1.selectbox(t("canvas_size"), list(presets), format_func=lambda k: t("custom") if k == "custom" else k)
-    w0, h0 = presets[preset] or (prev.get("canvas_width_cm", 30), prev.get("canvas_height_cm", 40))
-    w = c2.number_input(t("width_cm"), 10.0, 200.0, float(w0), disabled=preset != "custom")
-    h = c3.number_input(t("height_cm"), 10.0, 200.0, float(h0), disabled=preset != "custom")
 
     ok = bool(chosen) and bool(brush_ids)
     if not ok:
@@ -205,7 +198,7 @@ def page_materials() -> None:
             go("home")
         if st.button(t("study_painting"), type="primary", icon=":material/arrow_forward:", disabled=not ok):
             ss.materials = {"level": level, "pigment_ids": chosen, "brush_ids": list(brush_ids),
-                            "canvas_width_cm": w, "canvas_height_cm": h, "language": ss.lang}
+                            "language": ss.lang}
             go("analysis")
 
 
@@ -339,6 +332,8 @@ def page_course() -> None:
                          alt=t("alt_stage", n=s["number"]))
             if s.get("stage_source") == "mock_reconstruction":
                 st.warning(t("preview_warning"), icon=":material/info:")
+            elif s.get("stage_position") == -1:
+                st.caption(t("sketch_caption"))
             st.caption(t("disclaimer"))
         with tab2:
             st.image(fetch_bytes(f"/artworks/{c['artwork_id']}/image"), width="stretch", alt=t("alt_original"))

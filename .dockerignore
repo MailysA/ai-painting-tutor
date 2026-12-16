@@ -13,3 +13,4 @@ tests
 .agents
 .claude
 *.tmp
+eval

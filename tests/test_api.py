@@ -1,3 +1,5 @@
+import pytest
+from PIL import Image
 from fastapi.testclient import TestClient
 
 from backend.main import app
@@ -103,4 +105,22 @@ def test_runpod_unavailable_falls_back_to_previews(tmp_path, monkeypatch):
     course = client.get(f"/courses/{course['id']}").json()
     assert course["status"] == "done"
     assert "simplified previews" in course["status_message"]
-    assert course["steps"][0]["stage_source"] == "mock_reconstruction"
+    # Step 1 is the composition sketch drawn from the reference; the painted steps use the previews.
+    assert course["steps"][0]["stage_source"] == "generated"
+    assert {s["stage_source"] for s in course["steps"][1:]} == {"mock_reconstruction"}
+    sketch = client.get(f"/courses/{course['id']}/files/{course['steps'][0]['stage_image']}")
+    assert sketch.status_code == 200 and sketch.headers["content-type"] == "image/png"
+
+
+@pytest.mark.parametrize("size,canvas", [((922, 1233), (30, 40)), ((1500, 1000), (40, 27)), ((800, 800), (40, 40))])
+def test_canvas_follows_the_artwork(tmp_path, size, canvas):
+    """The canvas size is not asked: it keeps the artwork's proportions, whatever the client sends."""
+    path = tmp_path / "a.png"
+    Image.new("RGB", size, (120, 140, 160)).save(path)
+    art = _upload(path)
+    course = client.post("/courses", json={"artwork_id": art["id"],
+                                           "materials": {"canvas_width_cm": 100, "canvas_height_cm": 20}}).json()
+    m = course["materials"]
+    assert (m["canvas_width_cm"], m["canvas_height_cm"]) == canvas
+    sketch = client.get(f"/courses/{course['id']}").json()["steps"][0]
+    assert f"{canvas[0]} × {canvas[1]} cm" in " ".join(sketch["instructions"])

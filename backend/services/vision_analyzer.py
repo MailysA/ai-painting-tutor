@@ -50,11 +50,11 @@ def measure_colors(image_path: Path, k: int = 8, min_coverage: float = 0.03, lan
         shares = [n / counts[c] for n in region_counts[c]]
         top = max(range(3), key=lambda j: shares[j])
         where = REGIONS[top] if shares[top] > 0.6 else "throughout"
-        colors.append(DominantColor(hex=hex_, name=_plain_name(hex_, lang), where=where, coverage=round(coverage, 3)))
+        colors.append(DominantColor(hex=hex_, name=plain_name(hex_, lang), where=where, coverage=round(coverage, 3)))
     return colors
 
 
-def _plain_name(hex_: str, lang: str = "en") -> str:
+def plain_name(hex_: str, lang: str = "en") -> str:
     family = color_engine.classify(hex_)
     _, light, _ = color_engine.hex_to_hls(hex_)
     label = color_engine.knowledge.family_label(family, lang)

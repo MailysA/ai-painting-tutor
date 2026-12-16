@@ -34,7 +34,7 @@ machine. Generate one with:
 python3 -c "import secrets; print(secrets.token_urlsafe(32))"
 ```
 
-Inputs are resized to 512 px high, like the official demo images. Jobs are deleted 24 h after they
+Inputs are resized so their shortest side is 512 px with both sides multiples of 16, which the official `pad_to_16` leaves unchanged (otherwise its crop zooms in at every step). Jobs are deleted 24 h after they
 finish.
 
 ## Deployment plan (each billable step needs an explicit go)

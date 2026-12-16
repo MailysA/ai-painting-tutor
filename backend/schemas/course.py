@@ -39,6 +39,8 @@ class CourseStep(BaseModel):
     stage_source: Literal["inverse_painting", "mock_reconstruction", "generated", "none"] = "none"
     stage_mask: str | None = Field(None, description="Relative path of the region mask painted at this stage")
     stage_prompt: str | None = Field(None, description="The reconstruction model's own label for the region")
+    stage_position: int | None = Field(
+        None, description="Index of the reconstructed stage this step was written from (-1: composition sketch)")
     objective: str
     area: str
     brush_id: str
@@ -68,6 +70,9 @@ class Course(BaseModel):
     analysis: ArtworkAnalysis | None = None
     palette_mixes: dict[str, MixRecipe] = Field(default_factory=dict)
     steps: list[CourseStep] = Field(default_factory=list)
+    generated_by: dict[str, str] = Field(
+        default_factory=dict,
+        description="Which models wrote this course (llm, reconstruction, num_stages), to compare them")
     reconstruction_disclaimer: str = (
         "The intermediate images show a plausible way to build up this painting. "
         "They are a reconstruction, not the original artist's actual process."

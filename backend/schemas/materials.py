@@ -17,6 +17,7 @@ class Materials(BaseModel):
     language: Literal["en", "fr"] = "en"  # language of AI-written texts
     pigment_ids: list[str] = Field(default_factory=lambda: list(DEFAULT_PIGMENT_IDS), min_length=1)
     brush_ids: list[str] = Field(default_factory=lambda: ["flat", "round", "detail"], min_length=1)
+    # Not asked: set from the artwork's proportions (pipeline.fit_canvas), so nothing is distorted.
     canvas_width_cm: float = Field(30, gt=5, le=300)
     canvas_height_cm: float = Field(40, gt=5, le=300)
 

@@ -12,7 +12,7 @@ from PIL import Image
 from backend.config import Settings
 from backend.services.inverse_painting import InversePaintingError, RunPodInversePaintingClient
 from runpod_service.engine import FakeEngine, StepOutput, prepare_reference
-from runpod_service.server import MAX_QUEUED_JOBS, Service, create_app, select_stages
+from runpod_service.server import MAX_QUEUED_JOBS, Service, create_app, merge_stages, select_stages
 from tests.conftest import make_landscape
 
 KEY = "test-secret"
@@ -50,11 +50,30 @@ def test_select_stages_keeps_first_and_last():
     assert select_stages(steps, 1) == steps[-1:]
 
 
-def test_prepare_reference_resizes_to_512_high(tmp_path):
-    src = tmp_path / "big.png"
-    Image.new("RGB", (2000, 1500), "red").save(src)
+def _official_pad_to_16_size(w, h):
+    """Size produced by the official utils.inference_helpers.pad_to_16 (shortest side -> 512,
+    then padding to multiples of 16), re-implemented without cv2."""
+    if h < w:
+        w, h = int(512 * w / h), 512
+    else:
+        w, h = 512, int(512 * h / w)
+    return w + (-w) % 16, h + (-h) % 16
+
+
+@pytest.mark.parametrize("size", [(2000, 1500), (922, 1233), (1000, 1000), (4000, 900), (900, 4000), (764, 512)])
+def test_prepare_reference_is_left_unchanged_by_the_model(tmp_path, size):
+    """Regression: portraits used to be enlarged then cropped by the model at every step."""
+    src = tmp_path / "in.png"
+    Image.new("RGB", size, "red").save(src)
     out = Image.open(prepare_reference(src, tmp_path / "ref.png"))
-    assert out.size == (683, 512)
+    assert min(out.size) == 512
+    assert out.size[0] % 16 == 0 and out.size[1] % 16 == 0
+    assert _official_pad_to_16_size(*out.size) == out.size
+    assert max(out.size) <= 512 * 3
+    # Orientation and (except for long panoramas) aspect ratio are kept.
+    assert (out.size[0] >= out.size[1]) == (size[0] >= size[1])
+    if max(size) / min(size) <= 3:
+        assert abs(out.size[0] / out.size[1] - size[0] / size[1]) < 0.05
 
 
 def test_health_is_public(server):
@@ -150,3 +169,19 @@ def test_contract_with_local_client(server, tmp_path):
     assert res.source == "inverse_painting"
     assert len(res.stages) == 5
     assert all(s.image_path.exists() and s.mask_path.exists() and s.prompt for s in res.stages)
+
+
+def test_merge_stages_keeps_labels_and_masks_of_skipped_steps(tmp_path):
+    steps = []
+    for i, label in enumerate(["Sky", "Sky", "Water", "Grass", "Grass", "Tree"], start=1):
+        mask = Image.new("L", (40, 20), 0)
+        mask.paste(255, ((i - 1) * 6, 0, (i - 1) * 6 + 6, 20))
+        mask.save(tmp_path / f"mask_{i}.png")
+        Image.new("RGB", (40, 20)).save(tmp_path / f"sample_{i}.png")
+        steps.append(StepOutput(i, tmp_path / f"sample_{i}.png", tmp_path / f"mask_{i}.png", label))
+    merged = merge_stages(steps, 3, tmp_path)
+    assert [s.index for s in merged] == [1, 3, 6]  # first, middle, last
+    assert [s.prompt for s in merged] == ["Sky", "Sky, Water", "Grass, Tree"]
+    union = Image.open(merged[1].mask_path)
+    assert union.getpixel((7, 5)) == 255 and union.getpixel((13, 5)) == 255  # steps 2 and 3
+    assert union.getpixel((1, 5)) == 0  # step 1 belongs to the first stage

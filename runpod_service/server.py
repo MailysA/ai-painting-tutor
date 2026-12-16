@@ -34,6 +34,7 @@ from pathlib import Path
 from typing import Dict, List, Optional
 
 from fastapi import Depends, FastAPI, File, Form, Header, HTTPException, UploadFile
+from PIL import Image, ImageChops
 from pydantic import BaseModel
 
 try:  # works both as `runpod_service.server` (tests) and as a top-level script on the Pod
@@ -131,6 +132,32 @@ def select_stages(steps: List[StepOutput], num_stages: int) -> List[StepOutput]:
     return [steps[i] for i in picks]
 
 
+def merge_stages(steps: List[StepOutput], num_stages: int, out_dir: Path) -> List[StepOutput]:
+    """Subsample like select_stages, but keep what the skipped steps did: each returned stage
+    carries the labels of every model step since the previous returned stage ("Water, Grass") and
+    the union of their region masks. Otherwise a stage labelled "Water" could show grass that was
+    painted by an intermediate, dropped step."""
+    picked = select_stages(steps, num_stages)
+    position = {id(s): i for i, s in enumerate(steps)}
+    merged: List[StepOutput] = []
+    start = 0
+    for stage in picked:
+        end = position[id(stage)]
+        group = steps[start : end + 1]
+        start = end + 1
+        labels = list(dict.fromkeys(s.prompt.strip() for s in group if s.prompt and s.prompt.strip()))
+        masks = [s.mask_path for s in group if s.mask_path is not None and s.mask_path.exists()]
+        mask_path = stage.mask_path
+        if len(masks) > 1:
+            union = Image.open(masks[0]).convert("L")
+            for m in masks[1:]:
+                union = ImageChops.lighter(union, Image.open(m).convert("L").resize(union.size))
+            mask_path = out_dir / f"merged_mask_{stage.index}.png"
+            union.save(mask_path)
+        merged.append(StepOutput(stage.index, stage.image_path, mask_path, ", ".join(labels) or stage.prompt))
+    return merged
+
+
 def _b64(path: Optional[Path]) -> Optional[str]:
     if path is None or not path.exists():
         return None
@@ -180,7 +207,7 @@ class Service:
             steps = self.engine.paint(job_dir / "reference.png", job_dir / "steps", self.max_steps, seed=1, progress=progress)
             if not steps:
                 raise RuntimeError("The model produced no steps.")
-            self.results[job_id] = select_stages(steps, job.num_stages)
+            self.results[job_id] = merge_stages(steps, job.num_stages, job_dir / "steps")
             job.progress, job.status = 1.0, "succeeded"
             log.info("Job %s: %d model steps in %.0fs", job_id, len(steps), time.time() - t0)
         except Exception as exc:

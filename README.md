@@ -1,6 +1,6 @@
 # AI Painting Tutor
 
-Upload a painting, tell us your level, paints, brushes and canvas size, and get an illustrated,
+Upload a painting, tell us your level, paints and brushes, and get an illustrated,
 step-by-step **acrylic** lesson to reproduce it on a real canvas, with colour mixes based on the
 paints you actually own.
 
@@ -54,9 +54,21 @@ prompts/                       analysis and course prompts
   only to choose and adjust a recipe, never mixed numerically. Recipes carry a confidence level.
   Colours the palette cannot match are flagged with a suggested tube to add, and every recipe
   recommends a test swatch.
+- **Each step is written from its own picture.** `stage_plan` compares every reconstructed stage
+  with the previous one (the first with the model's grey starting canvas) and measures what changed:
+  where on the canvas, how much of it, and in which colours. The course then has a composition step
+  (a light sketch traced from the reference) followed by one step per picture that visibly changes
+  something, with its area given in centimetres on the user's canvas. New colours seen in a picture
+  get a recipe from the colour engine. With an AI provider, the LLM gets these measurements and must
+  write exactly one step per picture. Steps record the picture they describe (`stage_position`), so
+  text and image always match, and the pictures never go backwards.
+- **The canvas size is not asked.** Its long side is fixed at 40 cm and the short side follows the
+  painting's proportions (a 3:4 portrait gives 30 × 40 cm). The canvas always has the painting's shape,
+  so positions in cm never stretch the drawing. The first step names the canvas to use and gives the
+  thirds in cm.
 - **Business rules are enforced after the LLM.** Recommended brushes are always ones the user
-  owns, colour keys are validated, and the course must have 8–12 steps (one retry, then the
-  template course is used).
+  owns, colour keys are validated, and the course must have 8–12 steps, or one step per picture
+  when pictures are measured (one retry, then the offline course is used).
 - **Courses are generated as background jobs.** `POST /courses` returns immediately, and the UI
   polls `GET /courses/{id}`.
 - **Graceful degradation.** If the RunPod service is unreachable or not configured, the course
@@ -84,7 +96,14 @@ prompts/                       analysis and course prompts
   engine, including a client↔server contract test.
 - **Validated on 2026-12-16** on an NVIDIA A40 48 GB (image `runpod/pytorch:2.1.0-py3.10-cuda11.8.0-devel-ubuntu22.04`):
   setup takes about 22 min, including the 33 GB checkpoint download. After a restart, loading the models takes about 3 min.
-  A painting takes about 2 min, at 18 model steps and about 23 GB of VRAM. Stages are 512 px high, the model's native resolution.
+  A painting takes about 2 min, at 18 model steps and about 23 GB of VRAM. The reference is resized so its
+  shortest side is 512 px (the model's native size), with both sides multiples of 16. Earlier versions set the
+  height to 512, which on portrait paintings made the model's own resize crop the picture a little more at
+  every step (a zoom that looked like the painting was going backwards). The service now checks the size
+  before running.
+- **Merged stages.** When the app asks for fewer stages than the model produces, each returned stage
+  carries the labels and masks of every model step since the previous one (for example "Water, Grass"),
+  so nothing painted in between is lost.
 
 To switch the app to the real model: set `INVERSE_PAINTING_PROVIDER=runpod`,
 `INVERSE_PAINTING_URL` and `INVERSE_PAINTING_API_KEY` in `.env`. The key is a secret you generate
@@ -108,12 +127,21 @@ pip-compile --allow-unsafe --strip-extras --generate-hashes -o requirements.lock
 pip-compile --allow-unsafe --strip-extras --generate-hashes -o requirements-dev.lock requirements-dev.txt
 ```
 
+## Evaluating courses
+
+[docs/evaluation.md](docs/evaluation.md) explains how to compare variants (LLM × reconstruction model) by the
+number of human corrections their courses need. It uses five criteria: colours, shapes and composition,
+techniques, step decomposition and pedagogy. `python -m scripts.evaluate auto` runs automatic checks and writes
+review sheets to `eval/`; `python -m scripts.evaluate bilan` ranks the variants. Each course records the variant
+that produced it in `generated_by`.
+
 ## Known limitations
 
 - Mixing recipes are approximate. Brands differ, so always test on a scrap first.
 - Mock mode produces generic lessons (it does not know what the painting depicts).
 - Offline courses follow the language switch (`POST /courses/{id}/language` rewrites the text and keeps
   illustrations and progress). Courses written by an AI provider keep their language; create them again.
-- The analysis is cached per artwork. Changing level or canvas later reuses it.
-- Step illustrations are spread across reconstructed stages. No image generation is used yet.
+- The analysis is cached per artwork. Changing the level later reuses it.
+- Step illustrations come from reconstructed stages (plus the traced sketch). No image generation is used yet.
+- Courses generated before the picture-driven steps keep their old, generic steps; create them again.
 - Persistence is local only (`data/`). Supabase is not integrated.

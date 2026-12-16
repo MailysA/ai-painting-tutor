@@ -108,8 +108,10 @@ _T: dict[str, dict[str, str]] = {
     "s_sketch_area": {"en": "Whole canvas — {composition}", "fr": "Toute la toile — {composition}"},
     "s_sketch_expected": {"en": "A light, simple drawing of the big shapes. No details yet.",
                           "fr": "Un dessin léger et simple des grandes formes. Pas encore de détails."},
-    "s_sketch_thirds": {"en": "Divide your {w} × {h} cm canvas into thirds with very light marks to help you place things.",
-                        "fr": "Divisez votre toile de {w} × {h} cm en tiers avec des repères très légers pour placer les éléments."},
+    "s_sketch_thirds": {"en": "Use a {w} × {h} cm canvas: it has the same proportions as the painting, so nothing is distorted. "
+                              "Make very light marks at {w1} and {w2} cm across, and at {h1} and {h2} cm down, to place things.",
+                        "fr": "Utilisez une toile de {w} × {h} cm : elle a les mêmes proportions que le tableau, rien n'est déformé. "
+                              "Faites de très légers repères à {w1} et {w2} cm sur la largeur, et à {h1} et {h2} cm sur la hauteur, pour placer les éléments."},
     "s_sketch_only": {"en": "Sketch only these elements: {elements}.", "fr": "Esquissez seulement ces éléments : {elements}."},
     "s_paint_title": {"en": "Paint: {item}", "fr": "Peindre : {item}"},
     "s_paint_obj": {"en": "Establish {item} with its main colours.", "fr": "Poser les couleurs principales de cette zone : {item}."},
@@ -136,6 +138,34 @@ _T: dict[str, dict[str, str]] = {
                      "fr": "Préciser les contours et ajouter des détails moyens dans les grandes zones."},
     "s_refine_expected": {"en": "Shapes read clearly; transitions are smoother.",
                           "fr": "Les formes se lisent clairement ; les transitions sont plus douces."},
+    # ---------------------------------------------------------------- steps built from the pictures
+    "pass_1": {"en": "first layer", "fr": "première couche"},
+    "pass_2": {"en": "second pass", "fr": "deuxième passe"},
+    "pass_3": {"en": "third pass", "fr": "troisième passe"},
+    "pass_n": {"en": "pass {n}", "fr": "passe {n}"},
+    "ss_title": {"en": "{label} — {pass_name}", "fr": "{label} — {pass_name}"},
+    "ss_obj_first": {"en": "Paint {label_l} as shown in this step's picture: only this area changes.",
+                     "fr": "Peindre {label_l} comme sur l'image de cette étape : seule cette zone change."},
+    "ss_obj_more": {"en": "Build up {label_l} over the dry previous layer, as shown in this step's picture.",
+                    "fr": "Retravailler {label_l} par-dessus la couche précédente sèche, comme sur l'image de cette étape."},
+    "zone_top": {"en": "Upper part of the canvas", "fr": "Haut de la toile"},
+    "zone_middle": {"en": "Middle of the canvas", "fr": "Milieu de la toile"},
+    "zone_bottom": {"en": "Lower part of the canvas", "fr": "Bas de la toile"},
+    "zone_whole": {"en": "Most of the canvas", "fr": "La plus grande partie de la toile"},
+    "side_left": {"en": "on the left", "fr": "à gauche"},
+    "side_centre": {"en": "in the centre", "fr": "au centre"},
+    "side_right": {"en": "on the right", "fr": "à droite"},
+    "ss_where_full": {"en": "{zone}: from {y0} to {y1} cm from the top, across the whole width (about {pct}% of the canvas).",
+                      "fr": "{zone} : de {y0} à {y1} cm depuis le haut, sur toute la largeur (environ {pct} % de la toile)."},
+    "ss_where_part": {"en": "{zone}: from {y0} to {y1} cm from the top and from {x0} to {x1} cm from the left (about {pct}% of the canvas).",
+                      "fr": "{zone} : de {y0} à {y1} cm depuis le haut et de {x0} à {x1} cm depuis la gauche (environ {pct} % de la toile)."},
+    "ss_compare": {"en": "Compare this step's picture with the previous one: only the area described above changes. Leave the rest as it is.",
+                   "fr": "Comparez l'image de cette étape avec la précédente : seule la zone décrite ci-dessus change. Laissez le reste tel quel."},
+    "ss_layer_tip": {"en": "Do not repaint the whole area: let the previous layer show through and work on top of it once it is dry.",
+                     "fr": "Ne repeignez pas toute la zone : laissez transparaître la couche précédente et travaillez par-dessus une fois sèche."},
+    "ss_expected": {"en": "{label} looks like this step's picture.", "fr": "{label} : la zone ressemble à l'image de cette étape."},
+    "ss_sketch_picture": {"en": "The picture shows the main contours to place: draw only these lines, very lightly.",
+                          "fr": "L'image montre les grands contours à placer : tracez seulement ces lignes, très légèrement."},
     # ---------------------------------------------------------------- pipeline status
     "st_studying": {"en": "Studying your painting…", "fr": "Étude de votre peinture…"},
     "st_reconstructing": {"en": "Reconstructing a possible painting progression…",
@@ -211,3 +241,88 @@ def tr(key: str, lang: str = "en", **kwargs) -> str:
     entry = _T[key]
     text = entry.get(lang) or entry["en"]
     return text.format(**kwargs) if kwargs else text
+
+
+# Labels written by the reconstruction model (English words), with the French name and the form
+# used inside a sentence. Unknown labels are shown as written.
+_LABELS: dict[str, tuple[str, str, str, str]] = {
+    # key: (EN title, EN in a sentence, FR title, FR in a sentence)
+    "sky": ("Sky", "the sky", "Ciel", "le ciel"),
+    "cloud": ("Clouds", "the clouds", "Nuages", "les nuages"),
+    "tree": ("Trees", "the trees", "Arbres", "les arbres"),
+    "forest": ("Forest", "the forest", "Forêt", "la forêt"),
+    "water": ("Water", "the water", "Eau", "l'eau"),
+    "sea": ("Sea", "the sea", "Mer", "la mer"),
+    "ocean": ("Ocean", "the ocean", "Océan", "l'océan"),
+    "wave": ("Waves", "the waves", "Vagues", "les vagues"),
+    "lake": ("Lake", "the lake", "Lac", "le lac"),
+    "river": ("River", "the river", "Rivière", "la rivière"),
+    "reflection": ("Reflections", "the reflections", "Reflets", "les reflets"),
+    "grass": ("Grass", "the grass", "Herbe", "l'herbe"),
+    "field": ("Field", "the field", "Champ", "le champ"),
+    "mountain": ("Mountains", "the mountains", "Montagnes", "les montagnes"),
+    "hill": ("Hills", "the hills", "Collines", "les collines"),
+    "rock": ("Rocks", "the rocks", "Rochers", "les rochers"),
+    "sand": ("Sand", "the sand", "Sable", "le sable"),
+    "beach": ("Beach", "the beach", "Plage", "la plage"),
+    "snow": ("Snow", "the snow", "Neige", "la neige"),
+    "ground": ("Ground", "the ground", "Sol", "le sol"),
+    "flower": ("Flowers", "the flowers", "Fleurs", "les fleurs"),
+    "petal": ("Petals", "the petals", "Pétales", "les pétales"),
+    "leaf": ("Leaves", "the leaves", "Feuilles", "les feuilles"),
+    "leaves": ("Leaves", "the leaves", "Feuilles", "les feuilles"),
+    "foliage": ("Foliage", "the foliage", "Feuillage", "le feuillage"),
+    "bush": ("Bushes", "the bushes", "Buissons", "les buissons"),
+    "branch": ("Branches", "the branches", "Branches", "les branches"),
+    "trunk": ("Trunks", "the trunks", "Troncs", "les troncs"),
+    "house": ("House", "the house", "Maison", "la maison"),
+    "building": ("Buildings", "the buildings", "Bâtiments", "les bâtiments"),
+    "road": ("Road", "the road", "Route", "la route"),
+    "path": ("Path", "the path", "Chemin", "le chemin"),
+    "bridge": ("Bridge", "the bridge", "Pont", "le pont"),
+    "boat": ("Boat", "the boat", "Bateau", "le bateau"),
+    "sun": ("Sun", "the sun", "Soleil", "le soleil"),
+    "moon": ("Moon", "the moon", "Lune", "la lune"),
+    "light": ("Light", "the light", "Lumière", "la lumière"),
+    "shadow": ("Shadows", "the shadows", "Ombres", "les ombres"),
+    "mist": ("Mist", "the mist", "Brume", "la brume"),
+    "fog": ("Fog", "the fog", "Brouillard", "le brouillard"),
+    "background": ("Background", "the background", "Arrière-plan", "l'arrière-plan"),
+    "foreground": ("Foreground", "the foreground", "Premier plan", "le premier plan"),
+    "horizon": ("Horizon", "the horizon", "Horizon", "l'horizon"),
+    "detail": ("Details", "the details", "Détails", "les détails"),
+    "vase": ("Vase", "the vase", "Vase", "le vase"),
+    "table": ("Table", "the table", "Table", "la table"),
+    "bird": ("Birds", "the birds", "Oiseaux", "les oiseaux"),
+    "star": ("Stars", "the stars", "Étoiles", "les étoiles"),
+}
+
+
+def label_key(word: str) -> str:
+    """'Trees' -> 'tree', 'Reflections' -> 'reflection' (crude singular for lookup)."""
+    w = word.strip().lower()
+    if w in _LABELS:
+        return w
+    for cut in ("es", "s"):
+        if w.endswith(cut) and w[: -len(cut)] in _LABELS:
+            return w[: -len(cut)]
+    return w
+
+
+def model_label(raw: str, lang: str = "en") -> tuple[str, str]:
+    """(title form, in-sentence form) of a model label such as 'Water, Grass'."""
+    parts = list(dict.fromkeys(label_key(p) for p in raw.split(",") if p.strip()))
+    titles, phrases = [], []
+    for key in parts:
+        if key in _LABELS:
+            en_t, en_p, fr_t, fr_p = _LABELS[key]
+            titles.append(fr_t if lang == "fr" else en_t)
+            phrases.append(fr_p if lang == "fr" else en_p)
+        else:
+            titles.append(key.capitalize())
+            phrases.append(f"« {key} »" if lang == "fr" else f"the {key}")
+    joiner = " et " if lang == "fr" else " and "
+    titles = titles[:1] + [t.lower() for t in titles[1:]]
+    title = joiner.join(titles)
+    phrase = ", ".join(phrases[:-1]) + joiner + phrases[-1] if len(phrases) > 1 else (phrases[0] if phrases else "")
+    return title, phrase

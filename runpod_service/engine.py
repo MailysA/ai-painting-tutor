@@ -25,8 +25,8 @@ from PIL import Image, ImageDraw, ImageFilter
 
 ProgressFn = Callable[[int, int], None]  # (step done, max steps)
 
-TARGET_HEIGHT = 512  # the official demo images are 512 px high
-MAX_WIDTH = 1024
+SHORT_SIDE = 512  # the official code (utils.inference_helpers.pad_to_16) resizes the SHORTEST side to 512
+MAX_RATIO = 3.0  # longer panoramas are centre-cropped (VRAM and quality)
 
 
 @dataclass
@@ -37,16 +37,39 @@ class StepOutput:
     prompt: Optional[str]
 
 
+def reference_size(w: int, h: int) -> tuple:
+    """Size the model can use without any resize or padding of its own: shortest side 512 and both
+    sides multiples of 16.
+
+    The official pad_to_16() resizes the shortest side to 512 and the loop then crops back to the
+    original size. If the image arrived with only its HEIGHT at 512 (a portrait), that resize
+    enlarged it, the crop kept only the top-left part, and this repeated at every step: the canvas
+    zoomed in progressively and painted areas went backwards. Returning a size that pad_to_16()
+    leaves untouched avoids it."""
+    short, long_ = min(w, h), max(w, h)
+    long_scaled = min(long_ * SHORT_SIDE / short, SHORT_SIDE * MAX_RATIO)
+    long_scaled = max(SHORT_SIDE, int(round(long_scaled / 16)) * 16)
+    return (long_scaled, SHORT_SIDE) if w >= h else (SHORT_SIDE, long_scaled)
+
+
 def prepare_reference(src: Path, dst: Path) -> Path:
-    """Resize the reference to ~512 px high (what the model was trained/tested on)."""
+    """Resize (and centre-crop very long panoramas) to a size the model processes unchanged."""
     img = Image.open(src)
     if img.width * img.height > 40_000_000:
         raise ValueError("Image dimensions exceed the 40 megapixel limit.")
     img = img.convert("RGB")
     w, h = img.size
-    scale = TARGET_HEIGHT / h
-    new_w = min(MAX_WIDTH, max(64, round(w * scale)))
-    img = img.resize((new_w, TARGET_HEIGHT), Image.Resampling.LANCZOS)
+    tw, th = reference_size(w, h)
+    # Crop to the target aspect ratio first (only differs for panoramas beyond MAX_RATIO, plus
+    # rounding to multiples of 16), then resize.
+    target_ratio = tw / th
+    if w / h > target_ratio:
+        cw = round(h * target_ratio)
+        img = img.crop(((w - cw) // 2, 0, (w - cw) // 2 + cw, h))
+    else:
+        ch = round(w / target_ratio)
+        img = img.crop((0, (h - ch) // 2, w, (h - ch) // 2 + ch))
+    img = img.resize((tw, th), Image.Resampling.LANCZOS)
     dst.parent.mkdir(parents=True, exist_ok=True)
     img.save(dst)
     return dst
@@ -155,6 +178,9 @@ class InversePaintingEngine:
         ref_img = np.array(Image.open(ref_img_path).convert("RGB"))
         ori_h, ori_w, _ = ref_img.shape
         ref_img = ih.pad_to_16(ref_img)
+        if ref_img.shape[:2] != (ori_h, ori_w):
+            raise ValueError(f"Reference {ori_w}x{ori_h} would be resized by the model to "
+                             f"{ref_img.shape[1]}x{ref_img.shape[0]}: use prepare_reference() first.")
         cur_img = ih.pad_to_16(np.ones((ori_h, ori_w, 3)) * 255).astype(np.uint8)
 
         generator = torch.Generator(device=self.device)

@@ -18,7 +18,7 @@ def create_course(req: CreateCourseRequest, background: BackgroundTasks) -> Cour
         storage.get_artwork(req.artwork_id)
     except storage.NotFoundError:
         raise HTTPException(404, "Artwork not found.")
-    course = Course(id=storage.new_course_id(), artwork_id=req.artwork_id, materials=req.materials)
+    course = Course(id=storage.new_course_id(), artwork_id=req.artwork_id, materials=pipeline.fit_canvas(req.artwork_id, req.materials))
     storage.save_course(course)
     background.add_task(pipeline.run_course, course.id)
     return course
