@@ -160,8 +160,15 @@ session is a signed cookie that lasts 30 days. Copy `.streamlit/secrets.toml.exa
 published as free. Payment is not implemented: plans with `"available": false` show "Coming soon". To give
 someone a plan by hand, change `plan` in `data/accounts/<id>.json`.
 
+**Database (Supabase, optional).** Without `DATABASE_URL`, records are JSON files in `DATA_DIR`. With it, accounts,
+tutorials, progress and the daily count go to PostgreSQL, in a private schema that Supabase's web API does not
+serve; the table is created at the first start. Pictures stay in `DATA_DIR` for now. In Supabase, click *Connect*,
+copy the *Session pooler* address into `.env` and put your database password in it. Then copy the existing records:
+`APP_MODE=public DATA_DIR=data/public python -m scripts.to_database` (preview), then again with `--write`.
+Run the tests on a throwaway PostgreSQL with `TEST_DATABASE_URL=… pytest` (its table is emptied).
+
 **Limit**: `GLOBAL_DAILY_COURSE_LIMIT` (20) caps the tutorials all administrators start per day; failed ones are
-given back. Run a single API process: the count uses a local lock.
+given back. Without a database, run a single API process: the count uses a local lock.
 
 **Deleting an account** erases its progress and, for an administrator, their drafts and pictures. Published
 tutorials must be withdrawn first.
@@ -202,4 +209,4 @@ that produced it in `generated_by`.
 - The analysis is cached per artwork. Changing the level later reuses it.
 - Step illustrations come from reconstructed stages (plus the traced sketch). No image generation is used yet.
 - Courses generated before the picture-driven steps keep their old, generic steps; create them again.
-- Persistence is local only (`data/`). Supabase is not integrated.
+- Pictures are stored on the local disk (`data/`) only.

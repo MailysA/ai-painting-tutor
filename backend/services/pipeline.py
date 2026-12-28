@@ -72,7 +72,7 @@ def _earlier_pictures(course: Course, out_dir: Path) -> ReconstructionResult | N
     or with other paints, then costs no GPU time."""
     for old in storage.list_courses(owner=course.owner):
         if (old.id == course.id or old.artwork_id != course.artwork_id or old.owner != course.owner
-                or old.status != CourseStatus.done or old.generated_by.get("reconstruction") != "inverse_painting"):
+                or old.status != CourseStatus.done or is_unfinished(old) or old.generated_by.get("reconstruction") != "inverse_painting"):
             continue
         source = storage.course_dir(old.id) / "stages"
         if not (files := [*source.glob("stage_*.png"), *source.glob("mask_*.png")]):
@@ -85,6 +85,12 @@ def _earlier_pictures(course: Course, out_dir: Path) -> ReconstructionResult | N
             prompts = {int(k): v for k, v in json.loads((source / PROMPTS).read_text(encoding="utf-8")).items()}
         return ReconstructionResult(source="inverse_painting", stages=_stages_on_disk(out_dir, prompts))
     return None
+
+
+def is_unfinished(course: Course) -> bool:
+    """The last reconstructed picture leaves a part of the canvas bare."""
+    pictures = sorted((storage.course_dir(course.id) / "stages").glob("stage_*.png"))
+    return bool(pictures) and stage_plan.bare_share(pictures[-1], storage.artwork_image_path(course.artwork_id)) > 0.01
 
 
 def _regions(stages: list[StageImage]) -> list[stage_plan.StageRegion]:
@@ -146,6 +152,8 @@ def run_course(course_id: str) -> Course:
         recon, msg = (_earlier_pictures(course, stages_dir) if course.reuse_pictures else None), ""
         if recon is None:
             recon, msg = _reconstruct(image_path, stages_dir, get_settings().inverse_painting_num_stages, lang)
+        if recon.source == "inverse_painting":
+            stage_plan.repair_late_pictures([s.image_path for s in recon.stages], image_path)
         storage.write_atomic(stages_dir / PROMPTS, json.dumps({s.index: s.prompt for s in recon.stages}))
         if msg:
             messages.append(msg)
@@ -164,6 +172,8 @@ def run_course(course_id: str) -> Course:
             "reconstruction": recon.source,
             "num_stages": str(len(recon.stages)),
         }
+        if is_unfinished(course):
+            course.generated_by["unfinished"] = "yes"
         sketch = None
         if any(s.stage_position == -1 for s in steps):
             size = Image.open(recon.stages[0].image_path).size

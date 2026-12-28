@@ -76,7 +76,7 @@ def test_other_people_see_nothing(ana):
 def test_owner_has_access(ana):
     c = ana["course"]
     assert [x["id"] for x in client.get("/courses", headers=ana["headers"]).json()] == [c]
-    for path in (f"/courses/{c}/export.pdf", f"/courses/{c}/files/course.json", f"/courses/{c}/progress",
+    for path in (f"/courses/{c}/export.pdf", f"/courses/{c}/files/stages/prompts.json", f"/courses/{c}/progress",
                  f"/artworks/{ana['artwork']}/image"):
         assert client.get(path, headers=ana["headers"]).status_code == 200, path
 

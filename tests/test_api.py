@@ -94,7 +94,8 @@ def test_not_found_and_path_traversal(tmp_path):
     art = _upload(make_landscape(tmp_path / "x.png"))
     course = client.post("/courses", json={"artwork_id": art["id"], "materials": {}}).json()
     assert client.get(f"/courses/{course['id']}/files/../../artworks/{art['id']}/record.json").status_code == 404
-    assert client.get(f"/courses/{course['id']}/files/course.json").status_code == 200
+    step = client.get(f"/courses/{course['id']}").json()["steps"][0]
+    assert client.get(f"/courses/{course['id']}/files/{step['stage_image']}").status_code == 200
 
 
 def test_runpod_unavailable_falls_back_to_previews(tmp_path, monkeypatch):

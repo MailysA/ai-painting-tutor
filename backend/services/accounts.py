@@ -2,22 +2,20 @@
 
 Signing in is done by Streamlit with an OpenID Connect provider (Google): no password ever reaches this
 application. An account is identified by the provider's permanent identifier, never by the email, which
-can change hands. One file per account: data/accounts/<id>.json.
+can change hands. One record per account (store.py).
 """
 
 from __future__ import annotations
 
 import hashlib
-import shutil
-import threading
 from datetime import datetime, timedelta, timezone
 
 from backend.config import get_settings
 from backend.schemas.account import Account, SignIn
 from backend.schemas.course import CourseStatus
 from backend.services import progress_manager, storage
+from backend.services.store import store
 
-_lock = threading.Lock()
 STUCK_AFTER = timedelta(hours=1)  # a tutorial "running" for longer was interrupted by a restart
 
 
@@ -33,30 +31,28 @@ def account_id(issuer: str, subject: str) -> str:
     return hashlib.sha256(f"{issuer}|{subject}".encode()).hexdigest()[:32]
 
 
-def _path(account_id_: str):
-    if not account_id_.isalnum():
-        raise storage.NotFoundError(account_id_)
-    return get_settings().data_dir / "accounts" / f"{account_id_}.json"
-
-
 def get(account_id_: str) -> Account:
-    p = _path(account_id_)
-    if not p.exists():
+    data = store().get("accounts", account_id_) if account_id_.isalnum() else None
+    if data is None:
         raise storage.NotFoundError(account_id_)
-    return Account.model_validate_json(p.read_text(encoding="utf-8"))
+    return Account.model_validate(data)
+
+
+def save(account: Account) -> None:
+    store().put("accounts", account.id, account.model_dump(mode="json"))
 
 
 def sign_in(who: SignIn) -> Account:
     """Opens the account, creating it on the first visit; keeps the name and email up to date."""
     id_ = account_id(who.issuer, who.subject)
-    with _lock:
+    with store().lock():
         try:
             known = get(id_)
         except storage.NotFoundError:
             known = None
         account = (known or Account(id=id_)).model_copy(update={"email": who.email, "email_verified": who.email_verified, "name": who.name})
         if account != known:
-            storage.write_atomic(_path(id_), account.model_dump_json(indent=2))
+            save(account)
         return account
 
 
@@ -67,9 +63,9 @@ def is_admin(account: Account) -> bool:
 
 
 def set_paints(account: Account, pigment_ids: list[str]) -> Account:
-    with _lock:
+    with store().lock():
         account = get(account.id).model_copy(update={"pigment_ids": pigment_ids})
-        storage.write_atomic(_path(account.id), account.model_dump_json(indent=2))
+        save(account)
         return account
 
 
@@ -83,9 +79,8 @@ def delete(account_id_: str) -> None:
     if any(c.published for c in courses):
         raise TutorialsPublishedError
     for c in courses:
-        shutil.rmtree(storage.course_dir(c.id), ignore_errors=True)
+        storage.delete_course(c.id)
     for artwork in storage.list_artworks(owner=account_id_):
-        shutil.rmtree(storage.artwork_dir(artwork.id), ignore_errors=True)
+        storage.delete_artwork(artwork.id)
     progress_manager.forget(account_id_)
-    with _lock:
-        _path(account_id_).unlink(missing_ok=True)
+    store().delete("accounts", account_id_)

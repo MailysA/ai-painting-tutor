@@ -204,6 +204,62 @@ def _contours(img: Image.Image) -> np.ndarray:
     return lines
 
 
+STRAY_CONTRAST = 14
+
+
+def repair_late_pictures(pictures: list[Path], reference: Path) -> int:
+    """The model sometimes leaves stray patches and marks on a nearly finished painting. They take the reference's
+    paint, on the pictures where the canvas is covered and nearly done: areas still clearly wrong on the last
+    picture, and marks where a picture has far more contrast than the reference (an unfinished one has less).
+    Earlier pictures, and paintings that are wrong everywhere, are left alone. The untouched picture is kept
+    beside it as raw_stage_XX.png. Returns how many pictures were changed."""
+    if not pictures:
+        return 0
+
+    def soft(img: Image.Image) -> np.ndarray:
+        return np.asarray(img.filter(ImageFilter.GaussianBlur(4)), dtype=float)
+
+    def contrast(img: Image.Image) -> np.ndarray:
+        lines = np.abs(np.asarray(img, dtype=float) - np.asarray(img.filter(ImageFilter.GaussianBlur(8)), dtype=float))
+        return np.asarray(Image.fromarray(lines.max(axis=2).clip(0, 255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(3)), dtype=float)
+
+    def around(spots: np.ndarray, smallest: int, reach: int) -> np.ndarray:
+        img = Image.fromarray(spots.astype(np.uint8) * 255).filter(ImageFilter.MinFilter(smallest))
+        return np.asarray(img.filter(ImageFilter.MaxFilter(reach)).filter(ImageFilter.GaussianBlur(7)))
+
+    images = []
+    for p in pictures:
+        with Image.open(p) as img:
+            images.append(img.convert("RGB"))
+    with Image.open(reference) as img:
+        ref = img.convert("RGB").resize(images[-1].size, Image.Resampling.LANCZOS)
+    wanted = soft(ref)
+    lines = contrast(ref)
+    wrong = around(np.abs(soft(images[-1]) - wanted).mean(axis=2) > 32, 5, 41)
+    if wrong.mean() / 255 >= 0.35:
+        return 0
+    changed = 0
+    for path, img in zip(pictures, images, strict=True):
+        if img.size != ref.size or np.abs(soft(img) - wanted).mean() >= 14 or bare_share(path, reference) >= 0.02:
+            continue
+        mask = np.maximum(wrong, around(contrast(img) - lines > STRAY_CONTRAST, 3, 31))
+        if not mask.any():
+            continue
+        path.rename(path.with_name(f"raw_{path.name}"))
+        Image.composite(ref, img, Image.fromarray(mask)).save(path)
+        changed += 1
+    return changed
+
+
+def bare_share(last: Path, reference: Path) -> float:
+    """Share of the canvas still white on the last picture although the painting is not: the model sometimes
+    stops before the end. 0 on every complete tutorial so far, 0.31 and 0.013 on the two that stopped early."""
+    with Image.open(last) as a, Image.open(reference) as b:
+        done, wanted = (np.asarray(i.convert("RGB").resize((96, 96), Image.Resampling.BOX), dtype=float) for i in (a, b))
+    canvas = (done.min(axis=2) > 175) & (np.ptp(done, axis=2) < 25)  # light neutral grey, darker in the corners
+    return float((canvas & (np.abs(done - wanted).mean(axis=2) > 50)).mean())
+
+
 def sketch_image(reference: Path, size: tuple[int, int], dst: Path) -> Path:
     """A pencil drawing of the main shapes only, for the composition step: lines a learner can really copy."""
     scale = SKETCH_SIDE / max(size)

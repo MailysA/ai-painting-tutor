@@ -146,6 +146,7 @@ STRINGS: dict[str, dict[str, str]] = {
     "publish_free": {"en": "Free for everyone", "fr": "Gratuit pour tout le monde"},
     "publish_free_help": {"en": "Off: only for subscribers, once subscriptions are open.", "fr": "Désactivé : réservé aux abonnés, quand les abonnements seront ouverts."},
     "publish_confirm": {"en": "Publish", "fr": "Publier"},
+    "unfinished": {"en": "The pictures stop before the painting is finished, so this tutorial cannot be published.", "fr": "Les images s'arrêtent avant la fin du tableau : ce tutoriel ne peut pas être publié."},
     "withdraw": {"en": "Withdraw from the gallery", "fr": "Retirer de la galerie"},
     # home
     "alt_drips": {"en": "Thick acrylic paint running down", "fr": "Coulures de peinture acrylique épaisse"},

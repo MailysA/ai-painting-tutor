@@ -1,12 +1,12 @@
-"""Local file persistence (MVP). Layout:
+"""Artworks and tutorials. Records go through store.py (files or database); pictures are files:
 
-data/artworks/<artwork_id>/original.png, record.json
-data/courses/<course_id>/course.json, progress.json, stages/stage_XX.png
+data/artworks/<artwork_id>/original.png
+data/courses/<course_id>/stages/stage_XX.png
 """
 
 from __future__ import annotations
 
-import threading
+import shutil
 import uuid
 from pathlib import Path
 
@@ -15,8 +15,7 @@ from PIL import Image
 from backend.config import get_settings
 from backend.schemas.artwork import ArtworkRecord
 from backend.schemas.course import Course
-
-_lock = threading.Lock()
+from backend.services.store import store, write_atomic  # noqa: F401  (write_atomic is used by other modules)
 
 
 class NotFoundError(KeyError):
@@ -46,13 +45,6 @@ def course_dir(course_id: str) -> Path:
     return _root() / "courses" / _safe_id(course_id)
 
 
-def write_atomic(path: Path, text: str) -> None:
-    path.parent.mkdir(parents=True, exist_ok=True)
-    tmp = path.with_suffix(".tmp")
-    tmp.write_text(text, encoding="utf-8")
-    tmp.replace(path)
-
-
 # --------------------------------------------------------------------------- artworks
 
 
@@ -69,19 +61,19 @@ def save_artwork(filename: str, data: bytes, owner: str | None = None) -> Artwor
     d.mkdir(parents=True, exist_ok=True)
     img.save(d / "original.png")
     rec = ArtworkRecord(id=artwork_id, owner=owner, filename=filename, width=img.width, height=img.height)
-    write_atomic(d / "record.json", rec.model_dump_json(indent=2))
+    update_artwork(rec)
     return rec
 
 
 def get_artwork(artwork_id: str) -> ArtworkRecord:
-    p = artwork_dir(artwork_id) / "record.json"
-    if not p.exists():
+    data = store().get("artworks", _safe_id(artwork_id))
+    if data is None:
         raise NotFoundError(artwork_id)
-    return ArtworkRecord.model_validate_json(p.read_text(encoding="utf-8"))
+    return ArtworkRecord.model_validate(data)
 
 
 def update_artwork(rec: ArtworkRecord) -> None:
-    write_atomic(artwork_dir(rec.id) / "record.json", rec.model_dump_json(indent=2))
+    store().put("artworks", rec.id, rec.model_dump(mode="json"), rec.owner)
 
 
 def artwork_image_path(artwork_id: str) -> Path:
@@ -93,8 +85,13 @@ def artwork_image_path(artwork_id: str) -> Path:
 
 def list_artworks(owner: str | None) -> list[ArtworkRecord]:
     """Artworks of one account (None: those made in local mode)."""
-    records = [get_artwork(p.parent.name) for p in (_root() / "artworks").glob("*/record.json")]
+    records = [ArtworkRecord.model_validate(data) for _, data in store().all("artworks", owner)]
     return [r for r in records if r.owner == owner]
+
+
+def delete_artwork(artwork_id: str) -> None:
+    store().delete("artworks", _safe_id(artwork_id))
+    shutil.rmtree(artwork_dir(artwork_id), ignore_errors=True)
 
 
 # --------------------------------------------------------------------------- courses
@@ -105,30 +102,30 @@ def new_course_id() -> str:
 
 
 def save_course(course: Course) -> None:
-    with _lock:
-        write_atomic(course_dir(course.id) / "course.json", course.model_dump_json(indent=2))
+    store().put("courses", _safe_id(course.id), course.model_dump(mode="json"), course.owner)
 
 
 def get_course(course_id: str) -> Course:
-    p = course_dir(course_id) / "course.json"
-    if not p.exists():
+    data = store().get("courses", _safe_id(course_id))
+    if data is None:
         raise NotFoundError(course_id)
-    return Course.model_validate_json(p.read_text(encoding="utf-8"))
+    return Course.model_validate(data)
 
 
-def list_courses(owner: str | None = None) -> list[Course]:
-    """All courses, or only those of one account."""
-    root = _root() / "courses"
-    if not root.exists():
-        return []
+def delete_course(course_id: str) -> None:
+    store().delete("owner_progress", _safe_id(course_id))
+    store().delete("courses", course_id)
+    shutil.rmtree(course_dir(course_id), ignore_errors=True)
+
+
+def list_courses(owner: str | None = None, published: bool = False) -> list[Course]:
+    """All courses, or only those of one account, or those of the gallery."""
     courses = []
-    for p in root.glob("*/course.json"):
+    for _, data in store().all("courses", owner, published):
         try:
-            courses.append(Course.model_validate_json(p.read_text(encoding="utf-8")))
+            courses.append(Course.model_validate(data))
         except ValueError:
             continue
-    if owner is not None:
-        courses = [c for c in courses if c.owner == owner]
     return sorted(courses, key=lambda c: c.created_at, reverse=True)
 
 

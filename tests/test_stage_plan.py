@@ -121,3 +121,48 @@ def test_llm_must_write_one_step_per_picture(tmp_path):
     steps, msg = course_generator.generate_steps(analysis, m, palette, 4, llm, regions=regions)
     assert llm.calls == 2 and msg == ""
     assert [s.stage_position for s in steps] == [-1, 0, 1, 3]
+
+
+def _pictures(tmp_path, stray):
+    """Half painted, then nearly done and done, both with a stray patch."""
+    ref = Image.new("RGB", (400, 300), (110, 150, 180))
+    ref.save(tmp_path / "ref.png")
+    paths = []
+    for i, covered in enumerate((150, 300, 300)):
+        img = Image.new("RGB", (400, 300), (240, 240, 240))
+        img.paste((112, 148, 176), (0, 0, 400, covered))
+        if i:
+            img.paste((20, 10, 10), (100, 60, 100 + stray, 60 + stray))
+        paths.append(tmp_path / f"stage_{i:02d}.png")
+        img.save(paths[-1])
+    return paths, tmp_path / "ref.png"
+
+
+def test_a_stray_patch_is_repaired_only_on_the_last_pictures(tmp_path):
+    paths, ref = _pictures(tmp_path, 40)
+    first = paths[0].read_bytes()
+    assert stage_plan.repair_late_pictures(paths, ref) == 2
+    assert paths[0].read_bytes() == first and not (tmp_path / "raw_stage_00.png").exists()
+    for p in paths[1:]:
+        assert Image.open(p).getpixel((120, 80))[2] > 150 and Image.open(p.with_name(f"raw_{p.name}")).getpixel((120, 80)) == (20, 10, 10)
+
+
+def test_a_painting_that_is_wrong_everywhere_or_right_is_left_alone(tmp_path):
+    for stray in (0, 200):
+        paths, ref = _pictures(tmp_path, stray)
+        assert stage_plan.repair_late_pictures(paths, ref) == 0
+
+
+def test_bare_canvas_is_measured(tmp_path):
+    paths, ref = _pictures(tmp_path, 0)
+    assert 0.45 < stage_plan.bare_share(paths[0], ref) < 0.55 and stage_plan.bare_share(paths[-1], ref) == 0
+
+
+def test_thin_stray_marks_are_repaired_on_the_picture_that_has_them(tmp_path):
+    paths, ref = _pictures(tmp_path, 0)
+    with Image.open(paths[1]) as img:
+        marked = img.copy()
+    ImageDraw.Draw(marked).line((100, 60, 220, 160), fill=(10, 10, 10), width=6)
+    marked.save(paths[1])
+    assert stage_plan.repair_late_pictures(paths, ref) == 1
+    assert Image.open(paths[1]).getpixel((160, 110))[2] > 150 and not (tmp_path / "raw_stage_02.png").exists()

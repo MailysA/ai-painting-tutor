@@ -1,3 +1,4 @@
+import os
 from pathlib import Path
 
 import pytest
@@ -20,7 +21,15 @@ def isolated_settings(tmp_path, monkeypatch):
     for var in ("INVERSE_PAINTING_URL", "INVERSE_PAINTING_API_KEY", "ANTHROPIC_API_KEY", "OPENAI_API_KEY"):
         monkeypatch.setenv(var, "")
     monkeypatch.setenv("API_ACCESS_TOKEN", "test-api-token")
+    # TEST_DATABASE_URL: runs the same tests on a throwaway PostgreSQL, emptied before each one.
+    test_db = os.environ.get("TEST_DATABASE_URL", "")
+    monkeypatch.setenv("DATABASE_URL", test_db)
     get_settings.cache_clear()
+    if test_db:
+        from backend.services.store import store
+
+        with store().pool.connection() as c:
+            c.execute("truncate app.documents")
     yield
     get_settings.cache_clear()
 

@@ -455,9 +455,10 @@ def page_gallery() -> None:
 
 
 def start_tutorial(entry: dict) -> None:
+    """From the gallery a tutorial always opens on step 1; "my tutorials" resumes where the learner stopped."""
     c = api("GET", f"/courses/{entry['id']}")
     progress = api("GET", f"/courses/{c['id']}/progress")
-    api("PUT", f"/courses/{c['id']}/progress", json={k: progress[k] for k in ("current_step", "completed_steps")})  # now in "my tutorials"
+    api("PUT", f"/courses/{c['id']}/progress", json={"current_step": 1, "completed_steps": progress["completed_steps"]})  # now in "my tutorials"
     open_course(c)
 
 
@@ -746,6 +747,9 @@ def save_progress(c: dict, step: int, done: set[int]) -> None:
 def publication_bar(c: dict) -> None:
     """Draft or in the gallery, for the administrator who made the tutorial."""
     card_ = c["published"]
+    if c["generated_by"].get("unfinished"):
+        st.warning(t("unfinished"), icon=":material/imagesearch_roller:")
+        return
     with st.container(horizontal=True, vertical_alignment="center", key="publication"):
         if card_:
             st.html(f'<span class="pill olive">{t("in_gallery_free" if card_["free"] else "in_gallery")}</span>')

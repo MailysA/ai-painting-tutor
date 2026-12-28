@@ -35,7 +35,7 @@ def is_locked(course: Course, account: Account | None) -> bool:
 
 
 def published() -> list[Course]:
-    found = [c for c in storage.list_courses() if c.published and c.status == CourseStatus.done]
+    found = [c for c in storage.list_courses(published=True) if c.published and c.status == CourseStatus.done]
     return sorted(found, key=lambda c: c.published.at, reverse=True)
 
 

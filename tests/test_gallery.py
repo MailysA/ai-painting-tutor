@@ -123,7 +123,7 @@ def test_subscribers_tutorials_are_shown_but_closed(tutorial):
     for path in ("", "/original", "/export.pdf", "/progress"):
         assert client.get(url + path, headers=ben).status_code == 403, path
     account = accounts.get(ben_account["id"]).model_copy(update={"plan": "studio"})
-    storage.write_atomic(accounts._path(account.id), account.model_dump_json())
+    accounts.save(account)
     assert client.get("/catalogue", headers=ben).json()[0]["locked"] is False
     assert client.get(url, headers=ben).status_code == 200
 
@@ -198,3 +198,13 @@ def test_dark_edges_are_cropped_but_not_a_dark_painting():
 def test_dates_are_written_in_french():
     assert [museum_date(d, "fr") for d in ("ca. 1878", "after 1875", "1882–85", "")] == ["vers 1878", "après 1875", "1882–85", ""]
     assert museum_date("ca. 1878", "en") == "ca. 1878"
+
+
+def test_an_unfinished_painting_is_not_published(tutorial):
+    assert publish(tutorial).status_code == 200
+    last = sorted((storage.course_dir(tutorial["course"]) / "stages").glob("stage_*.png"))[-1]
+    with Image.open(last) as img:
+        img = img.convert("RGB")
+    img.paste((235, 235, 235), (0, img.height * 2 // 3, img.width, img.height))
+    img.save(last)
+    assert publish(tutorial).status_code == 409

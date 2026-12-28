@@ -9,6 +9,7 @@ from backend.schemas.account import SignIn
 from backend.schemas.course import Course, CourseStatus
 from backend.schemas.materials import Materials
 from backend.services import accounts, pipeline, quota, storage
+from backend.services.store import store
 from tests.conftest import make_landscape
 
 client = TestClient(app, headers={"Authorization": "Bearer test-api-token"})
@@ -48,7 +49,7 @@ def test_local_mode_has_no_limit(image, monkeypatch):
     art = client.post("/artworks", files={"file": ("a.png", image, "image/png")}).json()["id"]
     assert [client.post("/courses", json={"artwork_id": art, "materials": {}}).status_code for _ in range(3)] == [202] * 3
     assert client.get("/courses/quota").json() == {"limit": None, "remaining": None}
-    assert not (get_settings().data_dir / "usage").exists()
+    assert not store().all("usage")
 
 
 def test_the_limit_is_shared_by_all_administrators(ana, image):
@@ -71,7 +72,7 @@ def test_a_new_day_starts_from_zero(ana, monkeypatch):
     ana.start()
     monkeypatch.setattr(quota, "_today", lambda: "2026-04-01")
     assert ana.remaining() == 3 and ana.start().status_code == 202
-    assert [p.name for p in (get_settings().data_dir / "usage").glob("*.json")] == ["2026-04-01.json"]
+    assert [day for day, _ in store().all("usage")] == ["2026-04-01"]
 
 
 def test_simultaneous_requests_cannot_exceed_the_limit(ana):

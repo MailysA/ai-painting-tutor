@@ -84,6 +84,8 @@ def publish(req: PublishRequest, admin: Account | None = Depends(require_admin),
         raise HTTPException(409, "The course is not ready yet.")
     if course.generated_by.get("reconstruction") != "inverse_painting" or course.generated_by.get("llm") == "offline":
         raise HTTPException(409, "This tutorial was made without the painting model or the AI teacher. Generate it again before publishing.")
+    if pipeline.is_unfinished(course):
+        raise HTTPException(409, "The pictures stop before the painting is finished: a part of the canvas stays bare.")
     source = storage.get_artwork(course.artwork_id).source
     if source is None and not req.rights_confirmed:
         raise HTTPException(422, "Confirm that you may publish this picture.")
