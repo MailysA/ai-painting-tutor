@@ -291,7 +291,7 @@ Always communicate uncertainty and recommend test swatches when appropriate.
 
 ## 9. Course generation
 
-Generate approximately 8–12 illustrated steps per artwork.
+Generate 8 to 15 illustrated steps, depending on how detailed the artwork is.
 
 Each step must contain:
 
@@ -466,7 +466,7 @@ The MVP is functional when a user can:
 3. Keep the default palette or add paints.
 4. Select brushes and canvas dimensions.
 5. Receive an artwork analysis.
-6. Receive an illustrated course with 8–12 steps.
+6. Receive an illustrated course with 8–15 steps.
 7. See a plausible progression of the painting.
 8. Follow practical instructions.
 9. Understand the suggested color mixtures.

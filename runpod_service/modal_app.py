@@ -56,6 +56,7 @@ image = (  # same versions as setup.sh
     .env({
         "HF_HOME": f"{MODELS}/hf_cache", "TORCH_HOME": f"{MODELS}/torch_cache",
         "INVERSE_PAINTING_REPO": REPO, "JOBS_DIR": "/tmp/jobs",
+        "MAX_PAINT_STEPS": "70",  # at 50, some paintings stopped with a part of the canvas still bare
     })
     .add_local_file(HERE / "engine.py", "/root/engine.py")
     .add_local_file(HERE / "server.py", "/root/server.py")

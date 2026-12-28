@@ -16,7 +16,6 @@ def isolated_settings(tmp_path, monkeypatch):
     monkeypatch.setenv("ADMIN_EMAILS", "Ana@example.org , other@example.org")
     monkeypatch.setenv("LLM_PROVIDER", "mock")
     monkeypatch.setenv("INVERSE_PAINTING_PROVIDER", "mock")
-    monkeypatch.setenv("INVERSE_PAINTING_NUM_STAGES", "6")
     # Never let a developer's .env (real Pod URL, real keys) leak into tests.
     for var in ("INVERSE_PAINTING_URL", "INVERSE_PAINTING_API_KEY", "ANTHROPIC_API_KEY", "OPENAI_API_KEY"):
         monkeypatch.setenv(var, "")

@@ -60,8 +60,8 @@ STRINGS: dict[str, dict[str, str]] = {
                         "fr": "Montagne, mer, campagne, forêt, coucher de soleil : l'application construit le tableau du ciel au premier plan, comme vous le ferez sur la toile. "
                               "Pour l'instant, les portraits, les natures mortes et l'abstrait donnent des étapes bien moins fiables."},
     "land_result_title": {"en": "From the blank canvas to the painting, in {n} steps", "fr": "De la toile blanche au tableau, en {n} étapes"},
-    "land_result_text": {"en": "This is a real tutorial from the app. A tutorial has 8 to 12 steps, depending on the painting. Each one shows the state of the canvas, what to do, the brush and the mixes.",
-                         "fr": "Voici un vrai tutoriel de l'application. Un tutoriel compte 8 à 12 étapes selon le tableau. Chaque étape montre l'état de la toile, le geste, le pinceau et les mélanges."},
+    "land_result_text": {"en": "This is a real tutorial from the app. A tutorial has 8 to 15 steps, depending on the painting. Each one shows the state of the canvas, what to do, the brush and the mixes.",
+                         "fr": "Voici un vrai tutoriel de l'application. Un tutoriel compte 8 à 15 étapes selon le tableau. Chaque étape montre l'état de la toile, le geste, le pinceau et les mélanges."},
     "land_original": {"en": "The painting to reproduce", "fr": "Le tableau à reproduire"},
     "land_original_short": {"en": "Model", "fr": "Modèle"},
     "land_original_text": {"en": "This picture is all the app was given. The {n} steps that follow come from it.",

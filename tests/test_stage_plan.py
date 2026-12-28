@@ -166,3 +166,29 @@ def test_thin_stray_marks_are_repaired_on_the_picture_that_has_them(tmp_path):
     marked.save(paths[1])
     assert stage_plan.repair_late_pictures(paths, ref) == 1
     assert Image.open(paths[1]).getpixel((160, 110))[2] > 150 and not (tmp_path / "raw_stage_02.png").exists()
+
+
+def _bands(tmp_path, tops):
+    """A canvas painted from the top: one picture per height reached (0-300)."""
+    paths = []
+    for i, top in enumerate(tops):
+        img = Image.new("RGB", (400, 300), (240, 240, 240))
+        img.paste((60, 90, 140), (0, 0, 400, top))
+        paths.append(tmp_path / f"f{i:02d}.png")
+        img.save(paths[-1])
+    return paths
+
+
+def test_pictures_are_chosen_by_what_they_change(tmp_path):
+    # Many tiny changes, then nothing, then a large jump: evenly spaced picks would miss the strides.
+    tops = [10, 20, 30, 40, 50, 60, 70, 80, 90, 100, 100, 100, 100, 200, 300]
+    ends = stage_plan.choose_pictures(_bands(tmp_path, tops), [None] * len(tops), 4)
+    assert len(ends) == 4 and ends[-1] == 14 and 13 in ends
+    reached = [tops[e] for e in ends]
+    assert max(b - a for a, b in zip([0, *reached], reached, strict=False)) == 100
+
+
+def test_pictures_that_change_nothing_are_never_kept(tmp_path):
+    ends = stage_plan.choose_pictures(_bands(tmp_path, [100, 100, 200, 300, 300, 300]), [None] * 6, 14)
+    assert len(ends) == 3 and ends[-1] == 5
+    assert stage_plan.choose_pictures(_bands(tmp_path, [300]), [None], 14) == [0]

@@ -20,6 +20,7 @@ from backend.services.texts import tr
 
 EDGE_LEVELS = (0.04, 0.08, 0.14, 0.22)  # edge share -> 1..5
 FAMILY_LEVELS = (2, 3, 5, 7)  # number of colour families -> 1..5
+MIN_STEPS, MAX_STEPS = 8, 15  # length of a tutorial
 LEGACY = {"easy": 2, "medium": 3, "hard": 4}
 
 
@@ -47,6 +48,18 @@ def measure(image_path: Path) -> tuple[float, int]:
         if count / total >= 0.02:
             families.add(color_engine.classify("#%02X%02X%02X" % tuple(pal[i * 3: i * 3 + 3])))
     return edge_share, len(families)
+
+
+def step_count(image_path: Path, ai_score: int | None = None) -> int:
+    """How many steps this painting needs, sketch included: 8 for a few plain masses, up to 15 for many
+    details and colours. The AI's judgement moves it by one."""
+    edge_share, n_families = measure(image_path)
+    detail = min(1.0, max(0.0, (edge_share - 0.03) / 0.2))
+    colour = min(1.0, max(0.0, (n_families - 2) / 5))
+    steps = MIN_STEPS + round((MAX_STEPS - MIN_STEPS) * (0.6 * detail + 0.4 * colour))
+    if ai_score:
+        steps += (ai_score >= 4) - (ai_score <= 2)
+    return max(MIN_STEPS, min(MAX_STEPS, steps))
 
 
 def level_of(score: int) -> str:

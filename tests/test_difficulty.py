@@ -43,3 +43,21 @@ def test_ai_judgement_is_blended_and_its_reasons_kept(tmp_path):
 def test_levels():
     assert [difficulty.level_of(s) for s in range(1, 6)] == \
         ["beginner", "beginner", "intermediate", "experienced", "experienced"]
+
+
+def test_step_count_follows_the_painting(tmp_path):
+    import random
+    from PIL import Image
+    plain, busy = tmp_path / "plain.png", tmp_path / "busy.png"
+    img = Image.new("RGB", (256, 256), (200, 120, 60))
+    img.save(plain)
+    rnd = random.Random(1)
+    hues = [(200, 30, 30), (30, 160, 50), (30, 60, 200), (240, 210, 40), (240, 240, 240), (20, 20, 20), (150, 50, 170), (240, 130, 30)]
+    for x in range(0, 256, 8):
+        for y in range(0, 256, 8):
+            img.paste(rnd.choice(hues), (x, y, x + 8, y + 8))
+    img.save(busy)
+    assert difficulty.step_count(plain) == difficulty.step_count(plain, 1) == 8
+    assert difficulty.step_count(plain, 4) == 9
+    assert difficulty.step_count(busy) >= 14 and difficulty.step_count(busy, 5) == 15
+    assert difficulty.step_count(busy, 2) < difficulty.step_count(busy)

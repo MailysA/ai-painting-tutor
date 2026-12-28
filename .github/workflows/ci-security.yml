@@ -29,7 +29,10 @@ jobs:
       - name: Run tests
         run: python -m pytest -q
       - name: Audit production dependencies for known vulnerabilities
-        run: pip-audit --strict -r requirements.lock
+        # CVE-2026-137940: Pillow's ImageMath can crash on a crafted image. No fixed release exists yet (13.0.0 is
+        # the latest). The app never uses ImageMath, which tests/test_security.py checks. Remove this exception
+        # as soon as Pillow publishes a fix.
+        run: pip-audit --strict -r requirements.lock --ignore-vuln CVE-2026-137940
 
   build-scan-publish:
     runs-on: ubuntu-latest

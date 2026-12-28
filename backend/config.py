@@ -39,7 +39,7 @@ class Settings(BaseSettings):
     claude_model: str = "claude-sonnet-5-5"
     openai_model: str = "gpt-4o"
     llm_timeout_s: float = 180.0
-    llm_max_tokens: int = 16000
+    llm_max_tokens: int = 24000
 
     # Inverse Painting (remote RunPod service or local mock)
     inverse_painting_provider: Literal["mock", "runpod"] = "mock"
@@ -51,7 +51,6 @@ class Settings(BaseSettings):
     inverse_painting_poll_interval_s: float = 5.0
     inverse_painting_job_timeout_s: float = 900.0
     inverse_painting_max_retries: int = 3
-    inverse_painting_num_stages: int = 10
 
 
 @lru_cache

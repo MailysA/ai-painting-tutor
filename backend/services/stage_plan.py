@@ -103,7 +103,7 @@ def _blank_canvas(first: Image.Image) -> Image.Image:
     for c in q.tobytes():
         if c < 8:
             counts[c] += 1
-    for c in sorted(range(8), key=lambda c: -counts[c]):
+    for c in sorted(range(min(8, len(palette) // 3)), key=lambda c: -counts[c]):
         r, g, b = palette[c * 3 : c * 3 + 3]
         if min(r, g, b) > 185 and max(r, g, b) - min(r, g, b) < 30 and counts[c] > 0.05 * sum(counts):
             return Image.new("RGB", first.size, (r, g, b))
@@ -137,6 +137,46 @@ def stage_regions(images: list[Path], masks: list[Path | None] | None = None,
                                        lightness=round(lightness, 3)))
         prev = cur
     return regions
+
+
+MIN_STEP_CHANGE = 0.01  # a picture that changes less of the canvas than this is joined to the next one
+
+
+def choose_pictures(images: list[Path], labels: list[str | None], count: int) -> list[int]:
+    """Positions of at most `count` pictures that show the progression in even strides, the last one included.
+
+    The model paints up to 50 pictures: some change the whole sky, others nothing. The two neighbours that
+    together change the canvas least are joined, again and again; painting the same element joins more easily."""
+    frames = [_load(p) for p in images]
+    frames = [_blank_canvas(frames[0]), *(f.resize(frames[0].size) for f in frames)]
+    names = [(x or "").strip().lower() for x in labels]
+
+    def change(start: int, end: int) -> float:
+        """Share of the canvas that differs between two frames (frame 0 is the bare canvas)."""
+        return sum(_changed(frames[start], frames[end]).resize((64, 64), Image.Resampling.BOX).tobytes()) / (255 * 64 * 64)
+
+    def joined(i: int) -> float:
+        start = ends[i - 1] + 1 if i else 0
+        same = names[ends[i]] and names[ends[i]] == names[ends[i + 1]]
+        return change(start, ends[i + 1] + 1) ** 0.5 * (0.5 if same else 1.0)
+
+    ends = list(range(len(images)))
+    costs = [joined(i) for i in range(len(ends) - 1)]
+    own = [change(i, i + 1) for i in range(len(ends))]
+    while len(ends) > 1:
+        idle = [i for i, c in enumerate(own) if c < MIN_STEP_CHANGE]
+        if idle:
+            i = min(idle[0], len(ends) - 2)  # joined to the next picture; the last one to the one before
+        elif len(ends) > count:
+            i = costs.index(min(costs))
+        else:
+            break
+        del ends[i], own[i], costs[i]
+        own[i] = change(ends[i - 1] + 1 if i else 0, ends[i] + 1)
+        for j in (i - 1, i):
+            if 0 <= j < len(costs):
+                costs[j] = joined(j)
+    return ends
 
 
 SKETCH_SIDE = 480  # resolution (longest side) at which the contours are looked for

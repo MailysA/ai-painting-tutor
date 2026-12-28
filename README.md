@@ -67,12 +67,15 @@ prompts/                       analysis and course prompts
   get a recipe from the colour engine. With an AI provider, the LLM gets these measurements and must
   write exactly one step per picture. Steps record the picture they describe (`stage_position`), so
   text and image always match, and the pictures never go backwards.
+- **The number of steps follows the painting**, from 8 to 15 (`difficulty.step_count`): its details, its colours
+  and the AI's judgement. The model paints up to 50 pictures or more; `stage_plan.choose_pictures` joins those that
+  change the canvas least, so each step shows a clear change. All of them stay in `stages/all/`.
 - **The canvas size is not asked.** Its long side is fixed at 40 cm and the short side follows the
   painting's proportions (a 3:4 portrait gives 30 × 40 cm). The canvas always has the painting's shape,
   so positions in cm never stretch the drawing. The first step names the canvas to use and gives the
   thirds in cm.
 - **Business rules are enforced after the LLM.** Recommended brushes are always ones the user
-  owns, colour keys are validated, and the course must have 8–12 steps, or one step per picture
+  owns, colour keys are validated, and the course must have 8–15 steps, or one step per picture
   when pictures are measured (one retry, then the offline course is used).
 - **Acrylic only.** The analysis treats every reference as an acrylic painting and describes it in
   acrylic terms. It does not try to identify the original material.

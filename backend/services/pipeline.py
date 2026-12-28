@@ -7,9 +7,8 @@ import logging
 import shutil
 from pathlib import Path
 
-from PIL import Image
+from PIL import Image, ImageChops
 
-from backend.config import get_settings
 from backend.schemas.artwork import ArtworkAnalysis
 from backend.schemas.course import Course, CourseStatus, TechniquePreview
 from backend.schemas.materials import Materials
@@ -27,6 +26,7 @@ from backend.services.texts import tr
 log = logging.getLogger(__name__)
 
 CANVAS_LONG_SIDE_CM = 40
+ALL_PICTURES = 50  # everything the model paints: asking for fewer costs the same GPU time
 PROMPTS = "prompts.json"  # the model's own label of each picture, beside the pictures
 
 
@@ -60,11 +60,43 @@ def get_or_create_analysis(artwork_id: str, materials: Materials) -> ArtworkAnal
 
 def _reconstruct(image_path, out_dir, num_stages, lang: str = "en") -> tuple[ReconstructionResult, str]:
     try:
-        return get_inverse_painting_provider().reconstruct(image_path, out_dir, num_stages), ""
+        provider = get_inverse_painting_provider()
+        if isinstance(provider, MockInversePaintingProvider):
+            return provider.reconstruct(image_path, out_dir, num_stages), ""
+        return _keep_pictures(provider.reconstruct(image_path, out_dir / "all", ALL_PICTURES), out_dir, num_stages), ""
     except InversePaintingError as exc:
         log.error("Inverse Painting unavailable, using preview stages: %s", exc)
         msg = tr("st_recon_down", lang)
         return MockInversePaintingProvider().reconstruct(image_path, out_dir, num_stages), msg
+
+
+def _keep_pictures(recon: ReconstructionResult, out_dir: Path, count: int) -> ReconstructionResult:
+    """Keeps the pictures worth a step, each with the labels and areas of those skipped before it. All of them stay
+    in all/ as light JPEG files, so that another choice needs no GPU."""
+    ends = stage_plan.choose_pictures([s.image_path for s in recon.stages], [s.prompt for s in recon.stages], count)
+    kept, start = [], 0
+    for i, end in enumerate(ends):
+        group, start = recon.stages[start:end + 1], end + 1
+        picture, mask = out_dir / f"stage_{i:02d}.png", None
+        shutil.copyfile(group[-1].image_path, picture)
+        if masks := [s.mask_path for s in group if s.mask_path]:
+            with Image.open(masks[0]) as img:
+                area = img.convert("L")
+            for m in masks[1:]:
+                with Image.open(m) as img:
+                    area = ImageChops.lighter(area, img.convert("L"))
+            mask = out_dir / f"mask_{i:02d}.png"
+            area.save(mask)
+        labels = dict.fromkeys(s.prompt.strip() for s in group if s.prompt and s.prompt.strip())
+        kept.append(StageImage(index=i, image_path=picture, mask_path=mask, prompt=", ".join(labels) or None))
+    for i, s in enumerate(recon.stages):
+        with Image.open(s.image_path) as img:
+            img.convert("RGB").save(s.image_path.with_name(f"{i:02d}.jpg"), quality=90)
+        s.image_path.unlink()
+        if s.mask_path:
+            s.mask_path.unlink()
+    storage.write_atomic(out_dir / "all" / PROMPTS, json.dumps([s.prompt for s in recon.stages]))
+    return ReconstructionResult(source=recon.source, stages=kept)
 
 
 def _earlier_pictures(course: Course, out_dir: Path) -> ReconstructionResult | None:
@@ -151,7 +183,9 @@ def run_course(course_id: str) -> Course:
         stages_dir = storage.course_dir(course_id) / "stages"
         recon, msg = (_earlier_pictures(course, stages_dir) if course.reuse_pictures else None), ""
         if recon is None:
-            recon, msg = _reconstruct(image_path, stages_dir, get_settings().inverse_painting_num_stages, lang)
+            score = course.analysis.difficulty_score
+            steps_needed = difficulty.step_count(image_path, score.ai_score if score else None)
+            recon, msg = _reconstruct(image_path, stages_dir, steps_needed - 1, lang)  # step 1 is the sketch
         if recon.source == "inverse_painting":
             stage_plan.repair_late_pictures([s.image_path for s in recon.stages], image_path)
         storage.write_atomic(stages_dir / PROMPTS, json.dumps({s.index: s.prompt for s in recon.stages}))

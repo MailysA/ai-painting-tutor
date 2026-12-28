@@ -20,6 +20,7 @@ from backend.schemas.materials import Materials, PaintingLevel
 from backend.services import knowledge
 from backend.services import color_engine
 from backend.services.color_engine import hex_to_hls
+from backend.services.difficulty import MAX_STEPS, MIN_STEPS
 from backend.services.llm import LLMError, LLMProvider
 from backend.services.stage_plan import StageRegion
 from backend.services.texts import label_key, model_label, tr
@@ -27,7 +28,6 @@ from backend.services.vision_analyzer import analysis_to_prompt_json, plain_name
 
 log = logging.getLogger(__name__)
 
-MIN_STEPS, MAX_STEPS = 8, 12
 WAITS = ("wet", "touch_dry", "fully_dry")
 
 TECHNIQUE_BRUSHES = {

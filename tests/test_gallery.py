@@ -208,3 +208,25 @@ def test_an_unfinished_painting_is_not_published(tutorial):
     img.paste((235, 235, 235), (0, img.height * 2 // 3, img.width, img.height))
     img.save(last)
     assert publish(tutorial).status_code == 409
+
+
+def test_every_picture_is_asked_and_the_useful_ones_kept(bank, monkeypatch, tmp_path):
+    """The model's 50 pictures: the tutorial keeps what it needs, the others stay beside as light files."""
+    asked = []
+
+    class Service:
+        def reconstruct(self, image, out, n):
+            asked.append(n)
+            r = inverse_painting.MockInversePaintingProvider().reconstruct(image, out, 30)
+            stages = [s.model_copy(update={"prompt": f"part {s.index // 6}"}) for s in r.stages]
+            return inverse_painting.ReconstructionResult(source="inverse_painting", stages=stages)
+
+    monkeypatch.setattr(pipeline, "get_inverse_painting_provider", Service)
+    art = client.post(f"/bank/{bank}/artwork").json()["id"]
+    course = storage.get_course(client.post("/courses", json={"artwork_id": art, "materials": {}}).json()["id"])
+    stages = storage.course_dir(course.id) / "stages"
+    kept = sorted(p.name for p in stages.glob("stage_*.png"))
+    assert asked == [50] and course.status == "done" and course.generated_by["reconstruction"] == "inverse_painting"
+    assert len(kept) < 15 and len(kept) == len(list(stages.glob("mask_*.png"))) and kept[-1] == f"stage_{len(kept) - 1:02d}.png"
+    assert len(list((stages / "all").glob("*.jpg"))) == 30 and not list((stages / "all").glob("*.png"))
+    assert "part 4" in course.steps[-1].stage_prompt or any("part 4" in (s.stage_prompt or "") for s in course.steps)
