@@ -2,6 +2,7 @@
 
 from pathlib import Path
 
+import numpy as np
 from PIL import Image, ImageDraw
 
 from backend.schemas.materials import Materials
@@ -53,6 +54,24 @@ def test_sketch_is_a_light_drawing(tmp_path):
     img = Image.open(out).convert("L")
     assert img.size == (W, H)
     assert sum(img.getdata()) / (W * H) > 200  # mostly paper
+
+
+def test_sketch_keeps_the_shapes_and_drops_the_brush_strokes(tmp_path):
+    rng = np.random.default_rng(0)
+    a = np.full((320, 480, 3), (120, 160, 220), np.uint8)
+    a[180:] = (60, 120, 50)  # one horizon
+    for y, x in zip(rng.integers(0, 310, 400), rng.integers(0, 470, 400), strict=True):
+        a[y:y + 2, x:x + 9] = np.clip(a[y, x].astype(int) + 45, 0, 255)  # and 400 strokes
+    Image.fromarray(a).save(tmp_path / "p.png")
+    out = np.asarray(Image.open(stage_plan.sketch_image(tmp_path / "p.png", (480, 320), tmp_path / "s.png")).convert("L"))
+    dark = out < 200
+    assert dark[172:189].any(axis=0).mean() > 0.8  # the horizon runs across the sheet
+    assert dark[:165].mean() < 0.004 and dark[195:].mean() < 0.004
+
+
+def test_sketch_of_a_plain_picture_is_a_blank_sheet(tmp_path):
+    Image.new("RGB", (300, 200), "navy").save(tmp_path / "p.png")
+    assert Image.open(stage_plan.sketch_image(tmp_path / "p.png", (300, 200), tmp_path / "s.png")).convert("L").getextrema()[0] > 240
 
 
 def _course(tmp_path, lang="en", **materials):

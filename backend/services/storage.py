@@ -56,7 +56,7 @@ def write_atomic(path: Path, text: str) -> None:
 # --------------------------------------------------------------------------- artworks
 
 
-def save_artwork(filename: str, data: bytes) -> ArtworkRecord:
+def save_artwork(filename: str, data: bytes, owner: str | None = None) -> ArtworkRecord:
     import io
 
     img = Image.open(io.BytesIO(data))
@@ -68,7 +68,7 @@ def save_artwork(filename: str, data: bytes) -> ArtworkRecord:
     d = artwork_dir(artwork_id)
     d.mkdir(parents=True, exist_ok=True)
     img.save(d / "original.png")
-    rec = ArtworkRecord(id=artwork_id, filename=filename, width=img.width, height=img.height)
+    rec = ArtworkRecord(id=artwork_id, owner=owner, filename=filename, width=img.width, height=img.height)
     write_atomic(d / "record.json", rec.model_dump_json(indent=2))
     return rec
 
@@ -91,6 +91,12 @@ def artwork_image_path(artwork_id: str) -> Path:
     return p
 
 
+def list_artworks(owner: str | None) -> list[ArtworkRecord]:
+    """Artworks of one account (None: those made in local mode)."""
+    records = [get_artwork(p.parent.name) for p in (_root() / "artworks").glob("*/record.json")]
+    return [r for r in records if r.owner == owner]
+
+
 # --------------------------------------------------------------------------- courses
 
 
@@ -110,7 +116,8 @@ def get_course(course_id: str) -> Course:
     return Course.model_validate_json(p.read_text(encoding="utf-8"))
 
 
-def list_courses() -> list[Course]:
+def list_courses(owner: str | None = None) -> list[Course]:
+    """All courses, or only those of one account."""
     root = _root() / "courses"
     if not root.exists():
         return []
@@ -120,6 +127,8 @@ def list_courses() -> list[Course]:
             courses.append(Course.model_validate_json(p.read_text(encoding="utf-8")))
         except ValueError:
             continue
+    if owner is not None:
+        courses = [c for c in courses if c.owner == owner]
     return sorted(courses, key=lambda c: c.created_at, reverse=True)
 
 

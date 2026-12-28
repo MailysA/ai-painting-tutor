@@ -10,6 +10,9 @@ from backend.config import get_settings
 def isolated_settings(tmp_path, monkeypatch):
     """Every test uses mock providers and a temporary data dir."""
     monkeypatch.setenv("DATA_DIR", str(tmp_path / "data"))
+    monkeypatch.setenv("APP_MODE", "local")
+    monkeypatch.setenv("BANK_DIR", str(tmp_path / "bank"))
+    monkeypatch.setenv("ADMIN_EMAILS", "Ana@example.org , other@example.org")
     monkeypatch.setenv("LLM_PROVIDER", "mock")
     monkeypatch.setenv("INVERSE_PAINTING_PROVIDER", "mock")
     monkeypatch.setenv("INVERSE_PAINTING_NUM_STAGES", "6")

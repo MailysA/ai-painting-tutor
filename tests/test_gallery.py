@@ -1,0 +1,200 @@
+import json
+import sys
+from pathlib import Path
+
+import pytest
+from PIL import Image
+
+from backend.config import get_settings
+from backend.services import accounts, inverse_painting, knowledge, pipeline, storage
+from scripts.met_bank import crop_edges
+from tests.conftest import make_landscape
+from tests.test_accounts import ana, client, public, sign_in  # noqa: F401
+
+sys.path.insert(0, str(Path(__file__).parent.parent / "frontend"))
+from i18n import museum_date  # noqa: E402
+
+CARD = {"title": "Le lac", "artist": "Moi", "rights_confirmed": True}
+
+
+def finish(course_id):
+    """As if the real painting model and the AI teacher had made it: the mock ones cannot be published."""
+    course = storage.get_course(course_id)
+    course.generated_by = {"llm": "openai:x", "reconstruction": "inverse_painting"}
+    storage.save_course(course)
+
+
+@pytest.fixture
+def tutorial(ana):  # noqa: F811
+    finish(ana["course"])
+    return ana
+
+
+def publish(who, **changes):
+    return client.post(f"/courses/{who['course']}/publication", json=CARD | changes, headers=who["headers"])
+
+
+def test_only_administrators_create(ana):  # noqa: F811
+    _, ben = sign_in("ben")
+    assert client.get("/bank", headers=ben).status_code == 403
+    assert client.get("/courses/quota", headers=ben).status_code == 403
+    assert client.post("/courses", json={"artwork_id": ana["artwork"], "materials": {}}, headers=ben).status_code == 403
+    assert client.post("/artworks", files={"file": ("a.png", b"x", "image/png")}, headers=ben).status_code == 403
+
+
+def test_an_unverified_address_does_not_make_an_administrator(public):  # noqa: F811
+    for kwargs, expected in ((dict(verified=False), False), (dict(verified=True), True)):
+        _, headers = sign_in("x", email="ANA@example.org", **kwargs)
+        assert (client.get("/bank", headers=headers).status_code == 200) is expected
+
+
+def test_no_administrator_by_default(public, monkeypatch):  # noqa: F811
+    monkeypatch.setenv("ADMIN_EMAILS", "")
+    get_settings.cache_clear()
+    _, headers = sign_in("nobody", email="")
+    assert client.get("/bank", headers=headers).status_code in (403, 422)
+
+
+def test_a_draft_stays_hidden_until_published_then_withdrawn(tutorial):
+    _, ben = sign_in("ben")
+    url = f"/courses/{tutorial['course']}"
+    assert client.get("/catalogue").json() == [] and client.get(url, headers=ben).status_code == 404
+    assert client.get(f"/catalogue/{tutorial['course']}/image").status_code == 404
+    assert publish(tutorial).status_code == 200
+    assert [c["title"] for c in client.get("/catalogue").json()] == ["Le lac"]  # visitors who have not signed in too
+    assert client.get(f"/catalogue/{tutorial['course']}/image").headers["content-type"] == "image/jpeg"
+    for path in ("", "/original", "/original?small=true", "/export.pdf", "/progress"):
+        assert client.get(url + path, headers=ben).status_code == 200, path
+        assert client.get(url + path).status_code == 401, path
+    assert client.delete(url + "/publication", headers=tutorial["headers"]).status_code == 200
+    assert client.get("/catalogue").json() == [] and client.get(url, headers=ben).status_code == 404
+
+
+def test_learners_cannot_change_a_tutorial_nor_see_who_made_it(tutorial):
+    publish(tutorial)
+    _, ben = sign_in("ben")
+    url = f"/courses/{tutorial['course']}"
+    seen = client.get(url, headers=ben).json()
+    assert seen["owner"] is None and tutorial["id"] not in json.dumps(seen)
+    assert client.get(f"{url}/files/{seen['steps'][0]['stage_image']}", headers=ben).status_code == 200
+    for private in ("course.json", "progress.json", "stages/%2e%2e/course.json", "stages/prompts.json"):
+        assert client.get(f"{url}/files/{private}", headers=ben).status_code == 404, private
+    assert client.post(f"{url}/language", json={"language": "fr"}, headers=ben).status_code == 404
+    assert client.delete(f"{url}/publication", headers=ben).status_code == 403
+    assert client.get(f"/artworks/{tutorial['artwork']}", headers=ben).status_code == 404
+
+
+def test_everybody_has_their_own_progress(tutorial):
+    publish(tutorial)
+    _, ben = sign_in("ben")
+    _, eve = sign_in("eve")
+    url = f"/courses/{tutorial['course']}/progress"
+    assert client.get("/courses", headers=ben).json() == []
+    client.put(url, json={"current_step": 3, "completed_steps": [1, 2]}, headers=ben)
+    assert client.get(url, headers=ben).json()["current_step"] == 3
+    assert client.get(url, headers=eve).json()["current_step"] == client.get(url, headers=tutorial["headers"]).json()["current_step"] == 1
+    assert [c["id"] for c in client.get("/courses", headers=ben).json()] == [tutorial["course"]]
+    client.delete("/account", headers=ben)
+    _, ben = sign_in("ben")
+    assert client.get(url, headers=ben).json()["current_step"] == 1
+    assert storage.get_course(tutorial["course"]).published  # the tutorial is not theirs to delete
+
+
+def test_mixes_follow_the_learners_tubes(tutorial):
+    publish(tutorial)
+    _, ben = sign_in("ben")
+    url = f"/courses/{tutorial['course']}"
+    before = client.get(url, headers=ben).json()["palette_mixes"]
+    tubes = ["primary_blue", "titanium_white"]
+    assert client.put("/account/paints", json={"pigment_ids": tubes}, headers=ben).json()["pigment_ids"] == tubes
+    after = client.get(url, headers=ben).json()["palette_mixes"]
+    assert {k: (m["target_hex"], m["target_name"]) for k, m in after.items()} == {k: (m["target_hex"], m["target_name"]) for k, m in before.items()}
+    assert {c["pigment_id"] for m in after.values() for c in m["components"]} <= set(tubes)
+    assert client.get(url, headers=tutorial["headers"]).json()["palette_mixes"] == before  # nobody else is affected
+    assert client.put("/account/paints", json={"pigment_ids": []}, headers=ben).status_code == 422
+    assert client.put("/account/paints", json={"pigment_ids": ["gold"]}, headers=ben).status_code == 422
+
+
+def test_subscribers_tutorials_are_shown_but_closed(tutorial):
+    publish(tutorial, free=False)
+    ben_account, ben = sign_in("ben")
+    url = f"/courses/{tutorial['course']}"
+    assert client.get("/catalogue", headers=ben).json()[0]["locked"] is True
+    for path in ("", "/original", "/export.pdf", "/progress"):
+        assert client.get(url + path, headers=ben).status_code == 403, path
+    account = accounts.get(ben_account["id"]).model_copy(update={"plan": "studio"})
+    storage.write_atomic(accounts._path(account.id), account.model_dump_json())
+    assert client.get("/catalogue", headers=ben).json()[0]["locked"] is False
+    assert client.get(url, headers=ben).status_code == 200
+
+
+def test_what_cannot_be_published(ana):  # noqa: F811
+    assert publish(ana).status_code == 409  # preview pictures
+    finish(ana["course"])
+    assert publish(ana, rights_confirmed=False).status_code == 422
+    assert publish(ana, title="").status_code == 422
+
+
+def test_an_account_with_published_tutorials_is_not_deleted(tutorial):
+    publish(tutorial)
+    assert client.delete("/account", headers=tutorial["headers"]).status_code == 409
+    client.delete(f"/courses/{tutorial['course']}/publication", headers=tutorial["headers"])
+    assert client.delete("/account", headers=tutorial["headers"]).status_code == 204
+
+
+@pytest.fixture
+def bank(tmp_path):
+    folder = get_settings().bank_dir
+    folder.mkdir()
+    item = knowledge.landscape_bank()[0]
+    Image.open(make_landscape(tmp_path / "b.png")).save(folder / f"{item['id']}.jpg")
+    card = {"bank_id": item["id"], "title_fr": item["title_fr"], "title_en": "Lake", "artist": "A. Painter", "artist_died": 1902,
+            "date": "1889", "kind": item["kind"], "credit": "The Met", "url": "https://example.org"}
+    (folder / f"{item['id']}.json").write_text(json.dumps(card), encoding="utf-8")
+    return item["id"]
+
+
+def test_a_painting_of_the_bank_keeps_its_card(ana, bank):  # noqa: F811
+    first = client.post(f"/bank/{bank}/artwork", headers=ana["headers"]).json()
+    assert client.post(f"/bank/{bank}/artwork", headers=ana["headers"]).json()["id"] == first["id"]  # created once
+    course = client.post("/courses", json={"artwork_id": first["id"], "materials": {}}, headers=ana["headers"]).json()["id"]
+    finish(course)
+    r = client.post(f"/courses/{course}/publication", json={"title": "Le lac", "artist": "Someone else"}, headers=ana["headers"])
+    assert (r.json()["published"]["artist"], r.json()["published"]["credit"]) == ("A. Painter", "The Met")
+    assert client.post("/bank/1/artwork", headers=ana["headers"]).status_code == 404
+
+
+def test_a_second_level_reuses_the_pictures(bank, monkeypatch):
+    art = client.post(f"/bank/{bank}/artwork").json()["id"]
+    first = client.post("/courses", json={"artwork_id": art, "materials": {}}).json()["id"]
+    finish(first)
+    calls = []
+    real = inverse_painting.MockInversePaintingProvider.reconstruct
+    monkeypatch.setattr(inverse_painting.MockInversePaintingProvider, "reconstruct", lambda *a, **k: calls.append(1) or real(*a, **k))
+    body = {"artwork_id": art, "materials": {"level": "intermediate"}}
+    second = client.get(f"/courses/{client.post('/courses', json=body).json()['id']}").json()
+    assert not calls and second["status"] == "done" and second["generated_by"]["reconstruction"] == "inverse_painting"
+    original = storage.get_course(first)
+    assert (storage.course_dir(second["id"]) / second["steps"][-1]["stage_image"]).read_bytes() == \
+        (storage.course_dir(first) / original.steps[-1].stage_image).read_bytes()
+    client.post("/courses", json=body | {"reuse_pictures": False})
+    assert calls == [1]
+    assert pipeline.PROMPTS in {p.name for p in (storage.course_dir(first) / "stages").iterdir()}
+
+
+def test_every_painting_of_the_bank_is_listed_once():
+    items = knowledge.landscape_bank()
+    assert len({i["id"] for i in items}) == len(items) >= 20 and all(i["title_fr"] for i in items)
+
+
+def test_dark_edges_are_cropped_but_not_a_dark_painting():
+    framed = Image.new("RGB", (400, 300), (5, 5, 5))
+    framed.paste((120, 150, 90), (16, 12, 384, 288))
+    assert min(p for p in crop_edges(framed).convert("L").tobytes()) > 60
+    night = Image.new("RGB", (400, 300), (8, 8, 8))
+    assert crop_edges(night).width > 400 * 0.8
+
+
+def test_dates_are_written_in_french():
+    assert [museum_date(d, "fr") for d in ("ca. 1878", "after 1875", "1882–85", "")] == ["vers 1878", "après 1875", "1882–85", ""]
+    assert museum_date("ca. 1878", "en") == "ca. 1878"

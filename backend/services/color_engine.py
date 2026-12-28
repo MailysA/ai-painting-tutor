@@ -3,24 +3,28 @@
 How it works:
 1. The target colour (sampled from the reference artwork) is classified into a colour
    *family* (green, ochre, grey...) using its hue / lightness / saturation.
-2. The family's documented recipes (knowledge/mixing_recipes.json) are tried in order; the
-   first one whose paints the user owns is chosen.
-3. Value and saturation corrections are added with explicit rules: titanium white to lighten,
-   a complementary paint (or burnt umber / black) to darken or dull.
+2. The family's documented paint associations (knowledge/mixing_recipes.json) that the user can
+   make with their own tubes are compared.
+3. For each one, mix_model.py estimates the parts that come closest to the target, if needed with
+   one or two more paints (white, a complementary, a warmer or cooler paint, umber or black).
+4. The best compromise between closeness and simplicity wins; the estimated difference that
+   remains gives the confidence.
 
-HEX values are only used to *decide* which documented recipe applies and how much to adjust it;
-they are never mixed numerically as if they were paints. Every recipe is approximate and the
-output always recommends a test swatch.
+HEX values are never averaged as if they were paints. The model relies on typical looks of each
+pigment, not on measurements of the user's tubes: every recipe stays approximate and the output
+always recommends a test swatch.
 """
 
 from __future__ import annotations
 
 import colorsys
-from functools import reduce
+from functools import lru_cache, reduce
 from math import gcd
 
 from backend.schemas.course import MixComponent, MixRecipe
 from backend.services import knowledge
+from backend.services.mix_model import STEPS, best_parts, predict_hex
+from backend.services.mix_model import difference as difference_to
 from backend.services.texts import of, tr
 
 WHITE = "titanium_white"
@@ -69,8 +73,18 @@ def hex_to_hls(hex_color: str) -> tuple[float, float, float]:
     return hue * 360, light, max(r, g, b) - min(r, g, b)
 
 
-# Extra white needed for strong pigments (a drop of phthalo blue tints a lot of white).
-WHITE_FACTOR = {"low": 0.7, "medium": 1.0, "high": 2.0, "very high": 4.0}
+# The search weighs closeness (see mix_model: 2 = just visible side by side) against simplicity.
+EXTRA_PAINT_COST = 1.0
+NEUTRAL_EXTRA_COST = 0.4  # greys and darks: the slight warm or cool cast is what makes them right
+VIVID = 0.7  # chroma above which a yellow or an orange must stay free of white, which makes it chalky
+CAST = 0.03  # chroma above which a grey, a dark or an off-white has a visible warm or cool cast
+BLACK_COST = 1.5  # black deadens colours: a complementary paint is preferred when nearly as close
+ORDER_COST = 0.3  # documented options are listed best first
+MAX_EXTRA_PAINTS = 2
+MAX_PAINTS = 4
+# Remaining difference under which the mix is announced as close / to be adjusted.
+CLOSE = 5.0
+ADJUSTABLE = 12.0
 
 
 def classify(hex_color: str) -> str:
@@ -83,6 +97,10 @@ def classify(hex_color: str) -> str:
         return "grey"
     is_warm_red_orange = hue < 50 or hue >= 345
     if is_warm_red_orange and light < 0.38:
+        return "brown"
+    # Muted warm colours (beige, taupe, rosy brown) are a brown lightened with white,
+    # not an orange or a red.
+    if (hue < 25 or hue >= 345) and chroma < 0.3 and light < 0.85:
         return "brown"
     if 25 <= hue < 62 and chroma < 0.45 and 0.3 <= light <= 0.92:
         return "ochre"
@@ -107,10 +125,6 @@ def classify(hex_color: str) -> str:
     if hue < 315:
         return "violet"
     return "pink"
-
-
-def _owned(pigment_ids: str, available: set[str]) -> bool:
-    return all(p in available for p in pigment_ids.split("+"))
 
 
 def _pname(pid: str, lang: str) -> str:
@@ -150,18 +164,113 @@ def _simplify(parts: dict[str, int]) -> dict[str, int]:
     return {k: v // g for k, v in parts.items()}
 
 
-def _add_ratio(parts: dict[str, int], pigment: str, amount: float) -> dict[str, int]:
-    """Add `amount` parts (relative to the current total of 1 unit per part) of `pigment`,
-    scaling the existing parts up when the amount is fractional so everything stays integer."""
-    parts = dict(parts)
-    if amount <= 0:
+def _modifiers(family: str, available: frozenset[str]) -> list[str]:
+    """Owned paints that may adjust a documented recipe of this family: white, the complementary
+    paints, the ones that warm or cool it, and umber or black to darken."""
+    complements = knowledge.complements().get(COMPLEMENT_GROUP.get(family, ""), [])
+    warm, cool = WARM_COOL[family]
+    ids = [*([] if family == "near_black" else [WHITE]), *(c for c in complements if "+" not in c), *warm, *cool, "burnt_umber", "black"]
+    return [p for p in dict.fromkeys(ids) if p in available]
+
+
+def _cost(parts: dict[str, int], family: str, difference: float) -> float:
+    """Remaining difference, plus what makes a mix harder to follow or duller in practice."""
+    extra = NEUTRAL_EXTRA_COST if family in NEUTRAL_FAMILIES else EXTRA_PAINT_COST
+    cost = difference + extra * (len(parts) - 1)
+    if "black" in parts and family not in NEUTRAL_FAMILIES:
+        cost += BLACK_COST
+    return cost
+
+
+@lru_cache(maxsize=2000)
+def _best_recipe(target_hex: str, family: str, available: frozenset[str]) -> tuple[int, dict[str, int], float] | None:
+    """(option index, parts, remaining difference) of the best documented association the user
+    can make, adjusted with at most two more paints; None when no association is possible."""
+    best = None
+    hue, _, chroma = hex_to_hls(target_hex)
+    neutral = family in NEUTRAL_FAMILIES
+    modifiers = [] if neutral and chroma < CAST else _modifiers(family, available)
+    if family in {"yellow", "orange"} and chroma > VIVID:
+        modifiers = [m for m in modifiers if m != WHITE]
+    for index, option in enumerate(knowledge.recipes()[family]["options"]):
+        base = tuple(pid for pid, _ in option["components"])
+        if not set(base) <= available:
+            continue
+
+        def evaluate(ids: tuple[str, ...]):
+            amounts, difference = best_parts(ids, target_hex)
+            parts = dict(zip(ids, amounts))
+            return _cost(parts, family, difference) + ORDER_COST * index, parts, difference
+
+        current = evaluate(base)
+        for _ in range(min(MAX_EXTRA_PAINTS, MAX_PAINTS - len(base))):
+            tries = [evaluate((*current[1], m)) for m in modifiers if m not in current[1]]
+            top = min(tries, key=lambda t: t[0], default=current)
+            if top[0] >= current[0]:
+                break
+            current = top
+        if best is None or current[0] < best[0]:
+            best = (current[0], index, current[1], current[2])
+    if best is None:
+        return None
+    _, index, parts, difference = best
+    if neutral and chroma >= CAST and set(parts) <= {WHITE, "black"}:
+        parts = _with_cast(parts, hue, chroma, available)
+    elif _confidence(difference) == "low" and classify(predict_hex(parts)) != family:
+        # Out of reach: the nearest mix may be another hue altogether (blue for a bright violet).
+        # The documented recipe at least stays in the right family.
+        parts = dict(knowledge.recipes()[family]["options"][index]["components"])
+        if WHITE in available and WHITE not in parts:
+            whiter = [{**parts, WHITE: n} for n in STEPS]
+            parts = min([parts, *whiter], key=lambda p: difference_to(p, target_hex))
+    return index, parts, difference
+
+
+# Hue band -> paints that give a neutral its colour cast, best first.
+CAST_PAINTS = [
+    ((180, 270), ["ultramarine_blue", "primary_blue"]),
+    ((270, 330), ["violet", "ultramarine_blue"]),
+    ((80, 180), ["emerald_green", "green", "primary_blue"]),
+    ((50, 80), ["yellow_ochre", "primary_yellow"]),
+    ((0, 50), ["burnt_umber", "burnt_sienna", "yellow_ochre", "primary_red"]),
+    ((330, 360), ["burnt_sienna", "primary_red"]),
+]
+
+
+def _with_cast(parts: dict[str, int], hue: float, chroma: float, available: frozenset[str]) -> dict[str, int]:
+    """The model is not precise enough to see the slight cast of a dark or a grey: a little of a
+    paint of that hue is added by rule, more when the cast is stronger."""
+    ids = next(ids for (lo, hi), ids in CAST_PAINTS if lo <= hue < hi)
+    if "black" not in parts:  # off-white: a pale yellow or blue, not a brown or a red
+        ids = ["yellow_ochre", "primary_yellow"] if hue < 70 or hue >= 330 else ["ultramarine_blue", "primary_blue"]
+    cast = next((p for p in ids if p in available), None)
+    if cast is None:
         return parts
-    if amount < 1:
-        scale = min(8, max(1, round(1 / amount)))
-        parts = {k: v * scale for k, v in parts.items()}
-        amount = amount * scale
-    parts[pigment] = parts.get(pigment, 0) + max(1, round(amount))
-    return parts
+    very_strong = knowledge.pigments()[cast].tinting_strength == "very high"
+    if "black" not in parts:
+        return {WHITE: 60 if very_strong else 30, cast: 1}
+    share = max(0.2, min(0.5, chroma * 6) / (2 if very_strong else 1))
+    black = parts["black"]
+    if parts.get(WHITE, 0) >= 40 * black:
+        share = 0.5  # pale grey: keeps the number of parts of white readable
+    scale = max(1, round(1 / (share * black)))
+    return {**{p: n * scale for p, n in parts.items()}, cast: max(1, round(black * scale * share))}
+
+
+def _confidence(difference: float) -> str:
+    return "high" if difference <= CLOSE else "medium" if difference <= ADJUSTABLE else "low"
+
+
+def _helpful_tube(target_hex: str, family: str, available: frozenset[str], difference: float) -> str | None:
+    """The one missing tube that would clearly bring the mix closer, if any."""
+    options = knowledge.recipes()[family]["options"]
+    missing = dict.fromkeys(pid for o in options for pid, _ in o["components"] if pid not in available)
+    gains = []
+    for pid in missing:
+        found = _best_recipe(target_hex, family, available | {pid})
+        if found and found[2] <= difference - 3:
+            gains.append((found[2], pid))
+    return min(gains)[1] if gains else None
 
 
 def _ratio_text(parts: dict[str, int], lang: str = "en") -> str:
@@ -211,14 +320,12 @@ def mix(target_hex: str, available_ids: list[str] | set[str], target_name: str |
     pig = knowledge.pigments()
     family = classify(target_hex)
     fam = knowledge.recipes()[family]
-    hue, light, sat = hex_to_hls(target_hex)  # sat = chroma
-    base_l, base_s = fam["base_lightness"], fam["base_saturation"]
+    hue, light, _ = hex_to_hls(target_hex)
+    base_l = fam["base_lightness"]
     notes: list[str] = []
 
-    option_index = next(
-        (i for i, o in enumerate(fam["options"]) if all(pid in available for pid, _ in o["components"])),
-        None,
-    )
+    found = _best_recipe(target_hex, family, frozenset(available))
+    option_index = found[0] if found else None
     option = fam["options"][option_index] if option_index is not None else None
     name = target_name or colour_name(knowledge.family_label(family, lang), _value_word(light, base_l), lang)
 
@@ -239,67 +346,27 @@ def mix(target_hex: str, available_ids: list[str] | set[str], target_name: str |
             notes=[tr("would_make_possible", lang, names=_names(missing, lang))],
         )
 
-    parts: dict[str, int] = {pid: n for pid, n in option["components"]}
-    confidence: str = option["reliability"]
+    assert found is not None and option_index is not None
+    _, parts, difference = found
+    confidence = _confidence(difference)
+    documented = {pid for pid, _ in option["components"]}
+    added = [p for p in parts if p not in documented and p != WHITE]
+    cast = next((p for p in added if p != "black"), None)
     note = knowledge.option_note(family, option_index, lang)
-    if note:
+    # "Flat neutral" or "tint the white" no longer applies once a coloured paint has been added.
+    if note and not (family in NEUTRAL_FAMILIES and cast):
         notes.append(note)
-
-    # --- value (lightness) correction -------------------------------------------------
-    if family == "neutral_light" and sat >= 0.03:
-        warm = hue < 70 or hue >= 330
-        tint_options = ["yellow_ochre", "primary_yellow"] if warm else ["ultramarine_blue", "primary_blue"]
-        tint = next((t for t in tint_options if t in available), None)
-        if tint:
-            parts = {WHITE: 30 if pig[tint].tinting_strength in ("high", "very high") else 15, tint: 1}
-            notes.append(tr("tint_cast_warm" if warm else "tint_cast_cool", lang, name=of(_pname(tint, lang), lang)))
-    elif family == "grey" and WHITE in parts:
-        base_odds = base_l / (1 - base_l)
-        target_odds = light / max(1e-3, 1 - light)
-        new_white = round(parts[WHITE] * target_odds / base_odds)
-        if new_white >= 1:
-            parts[WHITE] = new_white
-        else:
-            parts.pop(WHITE)
-    elif family not in NEUTRAL_FAMILIES:
-        base_total = sum(v for k, v in parts.items() if k != WHITE)
-        if light - base_l > 0.1:
-            if WHITE in available:
-                strongest = max((pig[p].tinting_strength for p in parts if p != WHITE), key=lambda t: WHITE_FACTOR[t])
-                white_needed = base_total * (light - base_l) / max(0.05, 1 - light) * WHITE_FACTOR[strongest]
-                white_needed = min(white_needed, base_total * 15)
-                parts = _add_ratio(parts, WHITE, white_needed)
-            else:
-                notes.append(tr("no_white", lang))
-                confidence = "low"
-        elif base_l - light > 0.1:
-            darkener = _pick_darkener(family, available)
-            if darkener:
-                strength = (base_l - light) / base_l  # 0..1
-                ratio = 0.15 if strength < 0.3 else 0.3 if strength < 0.55 else 0.5
-                if pig[darkener].tinting_strength == "very high":
-                    ratio /= 2
-                parts = _add_ratio(parts, darkener, sum(parts.values()) * ratio)
-                if darkener == "black" and family in {"yellow", "yellow_green", "orange"}:
-                    notes.append(tr("black_olive", lang))
-                if confidence == "high":
-                    confidence = "medium"
-
-    # --- saturation correction ------------------------------------------------------
-    # Adding white or a darkener already reduces chroma; only dull further if still too vivid.
-    if light > base_l:
-        expected_chroma = base_s * (1 - light) / (1 - base_l)
-    else:
-        expected_chroma = base_s * light / base_l
-    dulled = False
-    if family not in NEUTRAL_FAMILIES | ALREADY_MUTED and expected_chroma - sat > 0.2:
-        dulling = _pick_dulling(family, available)
-        if dulling:
-            parts = _add_ratio(parts, dulling, sum(parts.values()) / 8)
-            dulled = True
-            notes.append(tr("dulled_by", lang, name=of(_pname(dulling, lang), lang)))
-            if confidence == "high":
-                confidence = "medium"
+    if family in NEUTRAL_FAMILIES and cast:
+        warm = hue < 80 or hue >= 330
+        key = "tint_cast" if family == "neutral_light" else "cast"
+        notes.append(tr(f"{key}_warm" if warm else f"{key}_cool", lang, name=of(_pname(cast, lang), lang)))
+    elif "black" in added and family in {"yellow", "yellow_green", "orange"}:
+        notes.append(tr("black_olive", lang))
+    dulled = _pick_dulling(family, available) in added
+    if dulled:
+        notes.append(tr("dulled_by", lang, name=of(_pname(_pick_dulling(family, available), lang), lang)))
+    if WHITE not in available and light - base_l > 0.1:
+        notes.append(tr("no_white", lang))
 
     parts = _simplify(parts)
     components = [
@@ -344,6 +411,9 @@ def mix(target_hex: str, available_ids: list[str] | set[str], target_name: str |
     reproducible = confidence != "low"
     if not reproducible:
         notes.append(tr("approx_only", lang))
+        helpful = _helpful_tube(target_hex, family, frozenset(available), difference)
+        if helpful:
+            notes.append(tr("would_help", lang, name=of(_pname(helpful, lang), lang)))
     notes.append(tr("test_swatch", lang))
 
     return MixRecipe(

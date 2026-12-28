@@ -4,37 +4,64 @@ from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException
 from fastapi.responses import FileResponse, Response
 from pydantic import BaseModel
 
-from backend.schemas.course import Course, CourseStatus, CreateCourseRequest, Progress
-from backend.services import pdf_export, pipeline, progress_manager, storage
-from backend.security import require_api_token
+from backend.api.gallery import preview
+from backend.schemas.account import Account
+from backend.schemas.course import Course, CourseStatus, CreateCourseRequest, Progress, Published, PublishRequest
+from backend.services import pdf_export, pipeline, progress_manager, quota, storage
+from backend.security import current_account, owned_artwork, owned_course, readable_course, require_admin, require_api_token
 
 router = APIRouter(prefix="/courses", tags=["courses"], dependencies=[Depends(require_api_token)])
 
 
+def own_course(course_id: str, account: Account | None = Depends(current_account)) -> Course:
+    """Path dependency: the course of the URL, only if it belongs to the caller."""
+    return owned_course(course_id, account)
+
+
+def open_course(course_id: str, account: Account | None = Depends(current_account)) -> Course:
+    """Path dependency: the course of the URL, if it is the caller's or in the gallery."""
+    return readable_course(course_id, account)
+
+
 @router.post("", response_model=Course, status_code=202)
-def create_course(req: CreateCourseRequest, background: BackgroundTasks) -> Course:
+def create_course(req: CreateCourseRequest, background: BackgroundTasks,
+                  account: Account | None = Depends(require_admin)) -> Course:
     """Starts course generation as a background job; poll GET /courses/{id} for status."""
+    owned_artwork(req.artwork_id, account)
+    course = Course(id=storage.new_course_id(), owner=account.id if account else None, artwork_id=req.artwork_id,
+                    materials=pipeline.fit_canvas(req.artwork_id, req.materials),
+                    reuse_pictures=req.reuse_pictures)
     try:
-        storage.get_artwork(req.artwork_id)
-    except storage.NotFoundError:
-        raise HTTPException(404, "Artwork not found.")
-    course = Course(id=storage.new_course_id(), artwork_id=req.artwork_id, materials=pipeline.fit_canvas(req.artwork_id, req.materials))
-    storage.save_course(course)
+        quota.save_new_course(course, account)
+    except quota.QuotaExceededError:
+        raise HTTPException(429, "Too many tutorials were started today. Come back tomorrow.")
     background.add_task(pipeline.run_course, course.id)
     return course
 
 
 @router.get("", response_model=list[Course])
-def list_courses() -> list[Course]:
-    return storage.list_courses()
+def list_courses(account: Account | None = Depends(current_account)) -> list[Course]:
+    """The caller's own courses, then the gallery tutorials they have started."""
+    if account is None:
+        return storage.list_courses()
+    courses = storage.list_courses(owner=account.id)
+    for course_id in progress_manager.started(account.id):
+        try:
+            courses.append(readable_course(course_id, account))
+        except HTTPException:
+            continue  # withdrawn from the gallery, or no longer in their plan
+    return courses
+
+
+@router.get("/quota", response_model=quota.Quota)
+def get_quota(account: Account | None = Depends(require_admin)) -> quota.Quota:
+    """Tutorials the administrators can still start today (null = no limit, local mode)."""
+    return quota.status(account)
 
 
 @router.get("/{course_id}", response_model=Course)
-def get_course(course_id: str) -> Course:
-    try:
-        return storage.get_course(course_id)
-    except storage.NotFoundError:
-        raise HTTPException(404, "Course not found.")
+def get_course(course: Course = Depends(open_course)) -> Course:
+    return course
 
 
 class LanguageUpdate(BaseModel):
@@ -42,23 +69,53 @@ class LanguageUpdate(BaseModel):
 
 
 @router.post("/{course_id}/language", response_model=Course)
-def set_language(course_id: str, update: LanguageUpdate) -> Course:
+def set_language(update: LanguageUpdate, course: Course = Depends(own_course)) -> Course:
     """Rewrites an offline course in another language (illustrations and progress are kept)."""
     try:
-        return pipeline.relocalize_course(course_id, update.language)
-    except storage.NotFoundError:
-        raise HTTPException(404, "Course not found.")
+        return pipeline.relocalize_course(course.id, update.language)
     except pipeline.NotRelocalizableError as exc:
         raise HTTPException(409, str(exc))
 
 
+@router.post("/{course_id}/publication", response_model=Course)
+def publish(req: PublishRequest, admin: Account | None = Depends(require_admin), course: Course = Depends(own_course)) -> Course:
+    """Puts a finished tutorial in the gallery, or changes its card."""
+    if course.status != CourseStatus.done:
+        raise HTTPException(409, "The course is not ready yet.")
+    if course.generated_by.get("reconstruction") != "inverse_painting" or course.generated_by.get("llm") == "offline":
+        raise HTTPException(409, "This tutorial was made without the painting model or the AI teacher. Generate it again before publishing.")
+    source = storage.get_artwork(course.artwork_id).source
+    if source is None and not req.rights_confirmed:
+        raise HTTPException(422, "Confirm that you may publish this picture.")
+    card = {"title": req.title.strip() or course.title, "free": req.free, "artist": req.artist.strip()}
+    if source:
+        card |= {"artist": source.artist, "date": source.date, "kind": source.kind, "credit": source.credit, "url": source.url}
+    if course.published:
+        card["at"] = course.published.at
+    course.published = Published(**card)
+    storage.save_course(course)
+    return course
+
+
+@router.delete("/{course_id}/publication", response_model=Course)
+def withdraw(admin: Account | None = Depends(require_admin), course: Course = Depends(own_course)) -> Course:
+    """Takes the tutorial out of the gallery. Learners' progress is kept, in case it comes back."""
+    course.published = None
+    storage.save_course(course)
+    return course
+
+
+@router.get("/{course_id}/original")
+def get_original(small: bool = False, course: Course = Depends(open_course)) -> Response:
+    """The painting to reproduce (small: a light copy for thumbnails)."""
+    if small:
+        return preview(storage.artwork_image_path(course.artwork_id))
+    return FileResponse(storage.artwork_image_path(course.artwork_id), media_type="image/png")
+
+
 @router.get("/{course_id}/export.pdf")
-def export_pdf(course_id: str) -> Response:
+def export_pdf(course: Course = Depends(open_course)) -> Response:
     """Printable PDF: cover, one line per colour mix, one line per step."""
-    try:
-        course = storage.get_course(course_id)
-    except storage.NotFoundError:
-        raise HTTPException(404, "Course not found.")
     if course.status != CourseStatus.done:
         raise HTTPException(409, "The course is not ready yet.")
     name = "cours-de-peinture" if course.materials.language == "fr" else "painting-course"
@@ -70,11 +127,15 @@ def export_pdf(course_id: str) -> Response:
 
 
 @router.get("/{course_id}/files/{path:path}")
-def get_course_file(course_id: str, path: str) -> FileResponse:
+def get_course_file(path: str, course: Course = Depends(open_course),
+                    account: Account | None = Depends(current_account)) -> FileResponse:
     try:
-        return FileResponse(storage.course_file(course_id, path))
+        file = storage.course_file(course.id, path)
     except storage.NotFoundError:
         raise HTTPException(404, "File not found.")
+    if account is not None and course.owner != account.id and file.suffix != ".png":
+        raise HTTPException(404, "File not found.")  # learners get the pictures, not the owner's records
+    return FileResponse(file)
 
 
 class ProgressUpdate(BaseModel):
@@ -83,18 +144,14 @@ class ProgressUpdate(BaseModel):
 
 
 @router.get("/{course_id}/progress", response_model=Progress)
-def get_progress(course_id: str) -> Progress:
-    try:
-        return progress_manager.get_progress(course_id)
-    except storage.NotFoundError:
-        raise HTTPException(404, "Course not found.")
+def get_progress(course: Course = Depends(open_course), account: Account | None = Depends(current_account)) -> Progress:
+    return progress_manager.get_progress(course.id, account)
 
 
 @router.put("/{course_id}/progress", response_model=Progress)
-def put_progress(course_id: str, update: ProgressUpdate) -> Progress:
+def put_progress(update: ProgressUpdate, course: Course = Depends(open_course),
+                 account: Account | None = Depends(current_account)) -> Progress:
     try:
-        return progress_manager.update_progress(course_id, update.current_step, update.completed_steps)
-    except storage.NotFoundError:
-        raise HTTPException(404, "Course not found.")
+        return progress_manager.update_progress(course.id, update.current_step, update.completed_steps, account)
     except ValueError as exc:
         raise HTTPException(422, str(exc))

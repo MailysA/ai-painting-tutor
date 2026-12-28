@@ -1,0 +1,4 @@
+[
+  {"id": "free",   "price_eur_month": 0, "full_gallery": false, "available": true},
+  {"id": "studio", "price_eur_month": 9, "full_gallery": true,  "available": false}
+]

@@ -13,7 +13,7 @@ from pydantic import ValidationError
 from backend.config import get_settings
 from backend.schemas.artwork import ArtworkAnalysis, DominantColor, Observation
 from backend.schemas.materials import Materials
-from backend.services import color_engine
+from backend.services import color_engine, difficulty, mix_model
 from backend.services.llm import LLMError, LLMProvider, get_llm
 from backend.services.texts import tr
 
@@ -51,7 +51,47 @@ def measure_colors(image_path: Path, k: int = 8, min_coverage: float = 0.03, lan
         top = max(range(3), key=lambda j: shares[j])
         where = REGIONS[top] if shares[top] > 0.6 else "throughout"
         colors.append(DominantColor(hex=hex_, name=plain_name(hex_, lang), where=where, coverage=round(coverage, 3)))
-    return colors
+    return colors + _accent_colors(image_path, colors, lang)
+
+
+ACCENT_DISTANCE = 14.0  # how different (see mix_model.lab_distance) from every dominant colour a pixel must be
+ACCENT_MIN_COVERAGE = 0.002
+
+
+def _accent_colors(image_path: Path, dominant: list[DominantColor], lang: str, limit: int = 3) -> list[DominantColor]:
+    """Small areas whose colour is far from every dominant one: the skin of two swimmers in a blue
+    sea covers 1 % of the canvas, yet the painter needs its mix."""
+    img = Image.open(image_path).convert("RGB")
+    img.thumbnail((320, 320))
+    w, h = img.size
+    raw = img.tobytes()
+    known = [mix_model.hex_to_oklab(c.hex) for c in dominant]
+    # Group pixels by rounded colour (16 levels per channel): a few hundred groups at most.
+    groups: dict[tuple[int, int, int], list[int]] = {}
+    for i in range(w * h):
+        groups.setdefault((raw[3 * i] >> 4, raw[3 * i + 1] >> 4, raw[3 * i + 2] >> 4), []).append(i)
+    labs = {g: mix_model.hex_to_oklab("#{:02X}{:02X}{:02X}".format(*(v * 16 + 8 for v in g))) for g in groups}
+    distance = mix_model.lab_distance
+
+    accents: list[DominantColor] = []
+    while known and len(accents) < limit:
+        far = [g for g in groups if min(distance(labs[g], k) for k in known) > ACCENT_DISTANCE]
+        if not far:
+            break
+        # The colour with the most similar pixels around it.
+        near = {g: [o for o in far if distance(labs[g], labs[o]) <= ACCENT_DISTANCE] for g in far}
+        best = max(far, key=lambda g: (sum(len(groups[o]) for o in near[g]), g))
+        pixels = [i for o in near[best] for i in groups[o]]
+        coverage = len(pixels) / (w * h)
+        if coverage < ACCENT_MIN_COVERAGE:
+            break
+        hex_ = "#{:02X}{:02X}{:02X}".format(*(round(sum(raw[3 * i + c] for i in pixels) / len(pixels)) for c in range(3)))
+        shares = [sum(1 for i in pixels if min(2, i // w * 3 // h) == j) / len(pixels) for j in range(3)]
+        top = max(range(3), key=lambda j: shares[j])
+        accents.append(DominantColor(hex=hex_, name=plain_name(hex_, lang), coverage=round(coverage, 3),
+                                     where=REGIONS[top] if shares[top] > 0.6 else "throughout"))
+        known += [labs[best], mix_model.hex_to_oklab(hex_)]
+    return accents
 
 
 def plain_name(hex_: str, lang: str = "en") -> str:
@@ -85,9 +125,11 @@ def analyze(image_path: Path, materials: Materials, llm: LLMProvider | None = No
     measured = measure_colors(image_path, lang=lang)
     llm = llm if llm is not None else get_llm()
     if llm is None:
-        return mock_analysis(measured, lang)
+        a = mock_analysis(measured, lang)
+        diff = difficulty.estimate(image_path, lang)
+        return a.model_copy(update={"difficulty_score": diff, "difficulty": difficulty.legacy_label(diff.score)})
 
-    measured_txt = "\n".join(f"- {c.hex}  coverage {c.coverage:.0%}  mostly in the {c.where}" for c in measured)
+    measured_txt = "\n".join(f"- {c.hex}  coverage {c.coverage:.1%}  mostly in the {c.where}" for c in measured)
     prompt = (
         _load_prompt("artwork_analysis.md")
         .replace("{{LEVEL}}", materials.level.value)
@@ -95,7 +137,7 @@ def analyze(image_path: Path, materials: Materials, llm: LLMProvider | None = No
         .replace("{{MEASURED_COLORS}}", measured_txt)
         .replace("{{LANGUAGE}}", LANGUAGE_NAMES[materials.language])
     )
-    system = "You analyse paintings for an acrylic painting teaching app. You reply with JSON only."
+    system = "You analyse acrylic paintings for an acrylic painting teaching app. You reply with JSON only."
     img = image_bytes(image_path)
     last_err: Exception | None = None
     for _ in range(2):
@@ -103,6 +145,15 @@ def analyze(image_path: Path, materials: Materials, llm: LLMProvider | None = No
             data = llm.complete_json(system, prompt, image=img)
             data["source"] = llm.name
             data["language"] = materials.language
+            # Coverage is measured, never taken from the model (which may also write it as a percentage).
+            for c in data.get("dominant_colors") or []:
+                if isinstance(c, dict):
+                    c.pop("coverage", None)
+            ai_score, reasons = _clean_score(data.pop("difficulty_score", None)), data.pop("difficulty_reasons", None)
+            diff = difficulty.estimate(image_path, lang, ai_score,
+                                       [str(r) for r in reasons] if isinstance(reasons, list) else None)
+            data["difficulty_score"] = diff.model_dump()
+            data["difficulty"] = difficulty.legacy_label(diff.score)
             analysis = ArtworkAnalysis.model_validate(data)
             return _ground_colors(analysis, measured)
         except (LLMError, ValidationError) as exc:
@@ -110,6 +161,14 @@ def analyze(image_path: Path, materials: Materials, llm: LLMProvider | None = No
             log.warning("Artwork analysis attempt failed: %s", exc)
             prompt += f"\n\nYour previous reply was invalid ({str(exc)[:300]}). Reply with valid JSON only."
     raise LLMError(f"Artwork analysis failed: {last_err}")
+
+
+def _clean_score(raw) -> int | None:
+    try:
+        score = round(float(raw))
+    except (TypeError, ValueError):
+        return None
+    return score if 1 <= score <= 5 else None
 
 
 def _ground_colors(analysis: ArtworkAnalysis, measured: list[DominantColor]) -> ArtworkAnalysis:

@@ -2,43 +2,144 @@
 
 from __future__ import annotations
 
+import base64
 import html
+import io
+import math
 import os
 import time
+from collections.abc import Callable
 
 import httpx
 import streamlit as st
 from dotenv import dotenv_values
+from PIL import Image, ImageOps
 
-from i18n import LANGS, brush_name, pigment_name, t as _t
+from brush_shapes import brush_svg
+import footer
+import landing
+from i18n import LANGS, STRINGS, brush_name, brush_shape, museum_date, pigment_name, t as _t
+from paint_loader import drips_scene, mixes_scene, paint_scene, touch_script
 
 API_URL = os.environ.get("API_URL", "http://localhost:8000")
 API_ACCESS_TOKEN = os.environ.get("API_ACCESS_TOKEN") or dotenv_values(".env").get("API_ACCESS_TOKEN", "")
+CONTACT = [os.environ.get(k) or dotenv_values(".env").get(k) or "" for k in ("CONTACT_EMAIL", "PUBLISHER_NAME", "HOST_NAME")]
 API_HEADERS = {"Authorization": f"Bearer {API_ACCESS_TOKEN}"} if API_ACCESS_TOKEN else {}
 
-st.set_page_config(page_title="AI Painting Tutor", page_icon="🎨", layout="wide")
+st.set_page_config(page_title="AI Painting Tutor", page_icon="🎨", layout="wide", initial_sidebar_state=210)
 
 # Colours, fonts and widgets come from .streamlit/config.toml (locked light theme).
-# This CSS only styles our own HTML snippets (cards, swatches, pills), with explicit colours so
-# they stay readable whatever the browser does.
-OLIVE_TEXT, CHARCOAL, SAND, MUTED = "#4F5B2A", "#2B2A27", "#EAE2D0", "#5E594F"
+# This CSS styles our own HTML snippets (paint dabs, cards, pills) and a few containers by key.
+INK, MUTED = "#17193A", "#55566F"
 
 st.html(
-    f"""
+    """
 <style>
-  .eyebrow {{ text-transform: uppercase; letter-spacing: 2px; font-size: 0.8rem; color: {OLIVE_TEXT}; font-weight: 700; }}
-  .lead {{ font-size: 1.15rem; line-height: 1.6; max-width: 46rem; color: {CHARCOAL}; }}
-  .card {{ background: #FFFDF8; color: {CHARCOAL}; border: 1px solid #D8CFBB; border-radius: 14px; padding: 1.2rem 1.4rem; margin-bottom: 1rem; }}
-  .pill {{ display:inline-block; padding: 2px 10px; border-radius: 999px; background: {SAND}; color: {CHARCOAL}; font-size: 0.85rem; margin-right: 6px; }}
-  .pill.olive {{ background: #5A6630; color: #FFFFFF; }}
-  .swatch {{ display:inline-flex; align-items:center; gap:8px; margin: 4px 10px 4px 0; font-size: 0.95rem; color: {CHARCOAL}; }}
-  .swatch i {{ width: 26px; height: 26px; border-radius: 50%; display:inline-block; border: 2px solid #fff; box-shadow: 0 0 0 1px #B9AE96; }}
-  .swatch.big i {{ width: 44px; height: 44px; }}
-  .chip {{ width: 100%; height: 46px; border-radius: 10px; border: 1px solid #B9AE96; }}
-  .muted {{ color: {MUTED}; font-size: 0.95rem; }}
+  /* The paint runs from the very top of the window, edge to edge. */
+  .stAppHeader { background: transparent; }
+  .stAppHeader button { background: #FFFFFF; color: #17193A; box-shadow: 0 2px 8px rgba(16,25,79,.3); }
+  .stMainBlockContainer { padding: 0 clamp(1.2rem, 5vw, 5rem) 5rem; max-width: 1500px; }
+  .st-key-drips_home, .st-key-drips_page { margin: 0 calc(50% - 50cqw); width: 100cqw !important; max-width: none; }
+  .st-key-drips_home *, .st-key-drips_page * { width: 100% !important; max-width: none; }
+  .stMain { container-type: inline-size; }
+  /* The paint runs over the page and lets clicks through; the content below starts as if it were shorter
+     (margins = visible band - height given in drips()). */
+  .st-key-drips_home, .st-key-drips_page { position: relative; z-index: 3; pointer-events: none; }
+  .st-key-drips_home iframe, .st-key-drips_page iframe { pointer-events: none; }
+  .st-key-drips_home { margin-bottom: -900px; }
+  .st-key-drips_page { margin-bottom: -582px; }
+  .st-key-hero { margin-top: 14.5rem; flex: none; position: relative; z-index: 1; pointer-events: none; }
+  .st-key-drop { position: relative; z-index: 2; background: #FFFFFF; border-radius: 30px; padding: clamp(1.2rem, 3vw, 2.4rem);
+    margin-top: 1.4rem; box-shadow: 0 2px 0 #E9DFCC, 0 30px 60px -28px rgba(16,25,79,.38); }
+  .st-key-drop [data-testid="stFileUploaderDropzone"] { background: #EEF0FC; border: 2.5px dashed #2236B0; border-radius: 22px;
+    padding: 2.2rem 1.6rem; transition: background .2s; }
+  .st-key-drop [data-testid="stFileUploaderDropzone"]:hover { background: #E0E4FA; }
+
+  .hero-title { font: 800 clamp(2.5rem, 5.2cqw, 5rem)/1 'Bricolage Grotesque', sans-serif !important; letter-spacing: -.035em !important; color: #17193A;
+    max-width: 11.5em; margin: 0; text-wrap: balance; }
+  .lead { font-size: 1.2rem; line-height: 1.55; max-width: 34rem; color: #17193A; margin: 1.1rem 0 0; }
+  .eyebrow { font-size: 1rem; color: #2236B0; font-weight: 700; }
+  .card { background: #FFFFFF; color: #17193A; border-radius: 22px; padding: 1.3rem 1.5rem; margin-bottom: 1rem;
+    box-shadow: 0 1px 0 #E9DFCC, 0 16px 34px -24px rgba(16,25,79,.45); }
+  .pill { display: inline-block; padding: 4px 13px; border-radius: 999px; background: #F6E3B4; color: #17193A; font-size: .9rem;
+    font-weight: 600; margin-right: 6px; }
+  .pill.olive { background: #2236B0; color: #FFFFFF; }
+
+  /* A dab of thick paint: irregular outline, light catching the top, a drip running out of it. */
+  .dab { position: relative; display: inline-block; background: var(--c); width: 38px; height: 34px; flex: none;
+    border-radius: 58% 42% 53% 47% / 52% 60% 40% 48%;
+    box-shadow: inset 3px 4px 5px rgba(255,255,255,.42), inset -4px -6px 8px rgba(0,0,0,.24), 1px 4px 6px rgba(23,25,58,.26); }
+  .dab::before { content: ""; position: absolute; left: 24%; top: 17%; width: 30%; height: 17%; border-radius: 50%;
+    background: rgba(255,255,255,.62); filter: blur(1.5px); transform: rotate(-18deg); }
+  .swatch { display: inline-flex; align-items: center; gap: 10px; margin: 6px 16px 6px 0; font-size: 1rem; color: #17193A; }
+  .swatch:nth-child(even) .dab { transform: rotate(150deg) scaleX(-1); }
+  .swatch.big { font: 700 1.25rem 'Bricolage Grotesque', sans-serif; }
+  .swatch.big + .pill { display: table; margin: 14px 0 8px; }
+  .swatch.big + .pill + br { display: none; }
+  .swatch.big .dab { width: 74px; height: 62px; }
+  .chip { height: 92px; }
+  /* The mixes of a step, side by side. */
+  [class*="st-key-mix_"] { background: #FFFFFF; border-radius: 24px; padding: 1.2rem 1.3rem; box-shadow: 0 1px 0 #E9DFCC, 0 16px 34px -24px rgba(16,25,79,.45); }
+  [class*="st-key-mix_"] .swatch.big { margin-right: 0; line-height: 1.15; }
+  .chip .dab { width: min(100%, 118px); height: 58px; }
+  .chip .dab::after, .swatch.big .dab::after { content: ""; position: absolute; left: var(--x, 62%); top: 62%; width: 13px; height: var(--l, 40px);
+    background: var(--c); border-radius: 0 0 9px 9px;
+    box-shadow: inset 3px -3px 3px rgba(255,255,255,.3), inset -3px -4px 4px rgba(0,0,0,.22), 1px 4px 5px rgba(23,25,58,.2);
+    -webkit-mask: linear-gradient(#0000 4%, #000 45%) no-clip; mask: linear-gradient(#0000 4%, #000 45%) no-clip; }
+  .swatch.big .dab::after { height: 30px; width: 10px; }
+  @media (prefers-reduced-motion: no-preference) {
+    .chip .dab::after { animation: run 1.5s cubic-bezier(.3,.1,.2,1) both; transform-origin: top; }
+    @keyframes run { from { height: 8px; } }
+  }
+
+  /* The step picture is shown like a stretched canvas on a wall. */
+  .st-key-canvas img { border-radius: 3px; box-shadow: 0 0 0 1px rgba(23,25,58,.06), 5px 5px 0 #E6DBC6, 0 34px 50px -26px rgba(16,25,79,.6); }
+
+  /* History: a quiet list, one thumbnail and one line per painting. */
+  .stSidebar { border-right: 1px solid #EDE3D1; }
+  .st-key-history button { justify-content: flex-start; gap: 9px; padding: 5px 7px; border-radius: 12px; min-height: 0; color: #17193A; }
+  .st-key-history button:hover { background: #F5EEE1; color: #17193A; }
+  .st-key-history button::before { content: ""; flex: none; width: 34px; height: 34px; border-radius: 8px; background: #EDE3D1 center / cover; }
+  .st-key-history button > div { min-width: 0; justify-content: flex-start; }
+  .st-key-history button p { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; white-space: normal; text-align: left; font-size: .85rem; line-height: 1.25; }
+
+  .dots { display: inline-flex; gap: 6px; }
+  .dots .dot { width: 17px; height: 16px; border-radius: 55% 45% 50% 50% / 50% 58% 42% 50%; border: 2px solid #2236B0; display: inline-block; }
+  .dots .dot.on { background: #2236B0; }
+  .center { text-align: center; }
+  .center h1 { font: 800 clamp(2rem, 4vw, 3.2rem)/1.05 'Bricolage Grotesque', sans-serif; letter-spacing: -.03em; margin: 2rem 0 .5rem; color: #17193A; }
+  .center p { margin: 0; font-size: 1.1rem; color: #55566F; }
+  .phases { display: flex; flex-wrap: wrap; justify-content: center; gap: .6rem 1.8rem; list-style: none; margin: 0; padding: 0; }
+  .phases li { display: flex; align-items: center; gap: .6rem; margin: 0; color: #55566F; }
+  .phases li b { width: 36px; height: 33px; border-radius: 58% 42% 53% 47% / 52% 60% 40% 48%; display: grid; place-items: center;
+    font-size: .95rem; background: #F3EADB; color: #17193A; }
+  .phases .past b { background: #0B7A5E; color: #FFFFFF; }
+  .phases .now b { background: #2236B0; color: #FFFFFF; box-shadow: inset 3px 3px 4px rgba(255,255,255,.35), 0 4px 8px rgba(23,25,58,.3); }
+  .phases .now { color: #17193A; font-weight: 700; }
+  .tile { display: flex; flex-direction: column; gap: .15rem; min-height: 5.4rem; }
+  [class*="st-key-tile_"] { margin-bottom: 1.6rem; }
+  .tile b { font-size: 1.05rem; line-height: 1.25; color: #17193A; }
+  .tile span { color: #55566F; font-size: .92rem; }
+  .tile .pill { font-size: .8rem; }
+  .muted { color: #55566F; font-size: 1rem; }
+  @media (max-width: 720px) { .st-key-hero { margin-top: 13.5rem; } .chip .dab { height: 46px; } }
 </style>
 """
 )
+
+
+def dab(hex_: str, i: int = 0) -> str:
+    """A dab of thick paint; `i` varies where its drip runs and how far."""
+    return f'<i class="dab" style="--c:{hex_};--x:{(62, 26, 48, 70, 36)[i % 5]}%;--l:{(44, 30, 52, 36, 48)[i * 3 % 5]}px"></i>'
+
+
+def drips(colours: list[str] | None = None, splash: bool = True) -> None:
+    """Paint running down from the top of the page: the studio's colours, or those of the painting."""
+    home = colours is None
+    with st.container(key="drips_home" if home else "drips_page", gap=None):
+        st.iframe(drips_scene(colours, room_for_title=home), height=900 if home else 760, tab_index=-1, alt=t("alt_drips"))
+        st.html(touch_script(colours, splash), unsafe_allow_javascript=True)
+
 
 # --------------------------------------------------------------------------- state
 
@@ -49,6 +150,12 @@ ss.setdefault("course_id", None)
 ss.setdefault("step", 1)
 ss.setdefault("materials", None)
 ss.setdefault("lang", "fr")
+ss.setdefault("account", None)  # signed-in account, public mode only
+
+
+def where(text: str) -> str:
+    """Offline analyses use fixed region keys; an AI analysis writes its own sentence, shown as is."""
+    return t(text) if text in STRINGS else text
 
 
 def t(key: str, **kwargs) -> str:
@@ -63,13 +170,38 @@ def go(page: str) -> None:
 # --------------------------------------------------------------------------- API helpers
 
 
+def quota_allows() -> bool:
+    """Shows what is left, if there is a limit; False when nothing is."""
+    q = api("GET", "/courses/quota")
+    if q["limit"] is None:
+        return True
+    if not q["remaining"]:
+        st.info(t("quota_none", limit=q["limit"]), icon=":material/event_repeat:")
+        return False
+    st.caption(t("quota_left", n=q["remaining"], limit=q["limit"]))
+    return True
+
+
+def is_admin() -> bool:
+    """Creates and publishes tutorials. The API checks it again: this only decides what is shown."""
+    return ss.account["is_admin"] if ss.account else app_mode() == "local"
+
+
+def account_headers() -> dict:
+    return {**API_HEADERS, "X-Account-Id": ss.account["id"]} if ss.account else API_HEADERS
+
+
 def api(method: str, path: str, **kwargs):
     try:
-        headers = {**API_HEADERS, **kwargs.pop("headers", {})}
-        r = httpx.request(method, f"{API_URL}{path}", timeout=300, headers=headers, **kwargs)
+        r = httpx.request(method, f"{API_URL}{path}", timeout=300, headers=account_headers(), **kwargs)
     except httpx.HTTPError:
         st.error(t("backend_down"))
         st.stop()
+    if r.status_code == 401 and ss.account:  # the account was deleted from another device
+        ss.clear()
+        if signed_in():
+            st.logout()
+        st.rerun()
     if r.status_code >= 400:
         try:
             detail = r.json().get("detail", r.text)
@@ -77,12 +209,43 @@ def api(method: str, path: str, **kwargs):
             detail = r.text
         st.error(t("error", detail=detail))
         st.stop()
-    return r.json()
+    return r.json() if r.content else None
 
 
-@st.cache_data(show_spinner=False)
 def fetch_bytes(path: str) -> bytes:
-    return httpx.get(f"{API_URL}{path}", timeout=60, headers=API_HEADERS).content
+    return _fetch_bytes(path, ss.account["id"] if ss.account else None)
+
+
+@st.cache_data(show_spinner=False, max_entries=300)
+def _fetch_bytes(path: str, account_id: str | None) -> bytes:
+    """Cached for everyone: the account must be part of the key, or a private picture could be served to somebody else."""
+    r = httpx.get(f"{API_URL}{path}", timeout=60, headers=account_headers())
+    r.raise_for_status()
+    return r.content
+
+
+@st.cache_data(show_spinner=False, ttl=60)
+def app_mode() -> str:
+    return api("GET", "/health")["app_mode"]
+
+
+@st.cache_data(show_spinner=False, ttl=600)
+def plans() -> list[dict]:
+    return api("GET", "/plans")
+
+
+def signed_in() -> bool:
+    return bool(getattr(st.user, "is_logged_in", False))
+
+
+def sign_in() -> None:
+    if app_mode() == "local":  # the page was only being previewed (?vitrine=1): open the studio
+        st.query_params.clear()
+        st.rerun()
+    if not hasattr(st.user, "is_logged_in"):  # no [auth] section in .streamlit/secrets.toml
+        st.error(t("sign_in_unavailable"))
+        return
+    st.login()
 
 
 @st.cache_data(show_spinner=False, ttl=600)
@@ -96,7 +259,7 @@ def brushes() -> list[dict]:
 
 
 def swatch(hex_: str, name: str, big: bool = False) -> str:
-    return f'<span class="swatch{" big" if big else ""}"><i style="background:{hex_}"></i>{html.escape(name)}</span>'
+    return f'<span class="swatch{" big" if big else ""}">{dab(hex_)}{html.escape(name)}</span>'
 
 
 def card(*rows: tuple[str, str]) -> None:
@@ -109,58 +272,293 @@ def eyebrow(text: str) -> None:
     st.markdown(f'<div class="eyebrow">{html.escape(text)}</div>', unsafe_allow_html=True)
 
 
+# --------------------------------------------------------------------------- gallery
+
+KINDS = ("mountain", "sea", "country", "trees", "sunset", "snow")
+
+
+@st.cache_data(show_spinner=False, max_entries=200)
+def card_picture(path: str, account_id: str | None) -> bytes:
+    """Every card has the same shape, whatever the painting's."""
+    img = Image.open(io.BytesIO(fetch_bytes(path))).convert("RGB")
+    buf = io.BytesIO()
+    ImageOps.fit(img, (720, 540)).save(buf, format="JPEG", quality=84)
+    return buf.getvalue()
+
+
+def picture_grid(items: list[dict], key: str, card: Callable[[dict], None], per_row: int = 3) -> None:
+    """Cards in rows, with a filter by kind of landscape when there are enough of them to need one."""
+    kinds = [k for k in KINDS if any(i["kind"] == k for i in items)]
+    if len(items) > 6 and len(kinds) > 1:
+        kind = st.pills(t("kind"), kinds, format_func=lambda k: t(f"kind_{k}"), key=f"kind_{key}", label_visibility="collapsed")
+        items = [i for i in items if kind in (None, i["kind"])]
+    for start in range(0, len(items), per_row):
+        for col, item in zip(st.columns(per_row, gap="medium"), items[start:start + per_row], strict=False):
+            with col, st.container(key=f"tile_{key}_{item.get('id') or item['bank_id']}", height="stretch"):
+                card(item)
+
+
+def byline(card: dict) -> str:
+    """Painter and date; the museum writes dates in English."""
+    return " · ".join(x for x in (card["artist"], museum_date(card["date"], ss.lang)) if x)
+
+
+def tutorial_card(c: dict, choose: Callable[[dict], None]) -> None:
+    st.image(card_picture(f"/catalogue/{c['id']}/image", None), width="stretch", alt=c["title"])
+    pills = f'<span class="pill olive">{t(c["level"])}</span><span class="pill">{t("n_steps", n=c["steps"])}</span>'
+    st.html(f'<div class="tile"><b>{html.escape(c["title"])}</b><span>{html.escape(byline(c))}</span><div>{pills}</div></div>')
+    label = t("tutorial_locked") if c["locked"] else t("tutorial_open")
+    if st.button(label, key=f"choose_{c['id']}", type="secondary" if c["locked"] else "primary", width="stretch",
+                 disabled=c["locked"], icon=":material/lock:" if c["locked"] else ":material/brush:"):
+        choose(c)
+
+
+def landing_gallery() -> None:
+    if tutorials := api("GET", "/catalogue"):
+        st.html(f'<section class="l-section"><h2>{html.escape(t("gallery_title"))}</h2><p>{html.escape(t("gallery_lead"))}</p></section>')
+        for c in tutorials:
+            c["locked"] = False  # everybody signs in first
+        picture_grid(tutorials[:6], "landing", lambda c: tutorial_card(c, lambda _: sign_in()))
+
+
+# --------------------------------------------------------------------------- access
+
+
+def language_switch() -> None:
+    st.segmented_control(
+        f"{_t('language', 'fr')} / {_t('language', 'en')}", list(LANGS), format_func=LANGS.get,
+        default=ss.lang, key="lang_switch", label_visibility="collapsed",
+    )
+
+
+def page_footer() -> None:
+    health = api("GET", "/health")
+    footer.render(t, language_switch, health["app_mode"] == "public", health["llm_provider"], *CONTACT)
+
+
+ss.lang = ss.get("lang_switch") or ss.lang  # the switch sits below the texts it translates
+
+if (app_mode() == "public" and not signed_in()) or (app_mode() == "local" and "vitrine" in st.query_params):
+    landing.render(t, plans(), drips, swatch, lambda pid: pigment_name(pid, next(p["name"] for p in pigments() if p["id"] == pid), ss.lang),
+                   lambda bid: t("pencil") if bid == "pencil" else brush_name(bid, next(b["name"] for b in brushes() if b["id"] == bid), ss.lang), ss.lang, sign_in, landing_gallery)
+    page_footer()
+    st.stop()
+if app_mode() == "public" and not ss.account:
+    ss.account = api("POST", "/account", json={"issuer": st.user["iss"], "subject": st.user["sub"],
+                                                "email": st.user.get("email") or "",
+                                                "email_verified": st.user.get("email_verified") is True, "name": st.user.get("name") or ""})
+
 # --------------------------------------------------------------------------- sidebar
 
+@st.cache_data(show_spinner=False, max_entries=200)
+def thumbnail(course_id: str, account_id: str | None) -> str:
+    """Small square preview as a data URI; empty if the picture cannot be read."""
+    try:
+        img = Image.open(io.BytesIO(fetch_bytes(f"/courses/{course_id}/original?small=true"))).convert("RGB")
+    except (httpx.HTTPError, OSError):
+        return ""
+    buf = io.BytesIO()
+    ImageOps.fit(img, (88, 88)).save(buf, format="JPEG", quality=80)
+    return "data:image/jpeg;base64," + base64.b64encode(buf.getvalue()).decode()
+
+
+def course_title(c: dict) -> str:
+    return (c.get("published") or {}).get("title") or (c.get("analysis") or {}).get("subject") or t("course")
+
+
+def open_course(c: dict) -> None:
+    ss.course_id, ss.artwork, ss.materials = c["id"], {"id": c["artwork_id"]}, c["materials"]
+    ss.step = api("GET", f"/courses/{c['id']}/progress")["current_step"]
+    go("course")
+
+
 with st.sidebar:
-    ss.lang = st.segmented_control(
-        f"{_t('language', 'fr')} / {_t('language', 'en')}", list(LANGS), format_func=LANGS.get,
-        default=ss.lang, key="lang_switch",
-    ) or ss.lang
-    st.divider()
-    st.subheader(t("my_courses"))
-    courses = [c for c in api("GET", "/courses") if c["status"] == "done"]
-    if not courses:
-        st.caption(t("no_courses"))
-    for c in courses[:12]:
-        label = (c.get("analysis") or {}).get("subject", t("course"))[:40]
-        if st.button(f"{label} · {c['created_at'][:10]}", key=f"open_{c['id']}", width="stretch"):
-            ss.course_id = c["id"]
-            ss.artwork = api("GET", f"/artworks/{c['artwork_id']}")
-            ss.materials = c["materials"]
-            ss.step = api("GET", f"/courses/{c['id']}/progress")["current_step"]
-            go("course")
-    st.divider()
-    if st.button(t("new_painting"), icon=":material/add:", width="stretch"):
+    if ss.account and st.button(t("gallery"), icon=":material/gallery_thumbnail:", key="gallery", width="stretch"):
         ss.artwork, ss.course_id, ss.step = None, None, 1
         go("home")
+    if is_admin() and st.button(t("new_painting"), icon=":material/add:", key="new_painting", width="stretch"):
+        ss.artwork, ss.course_id, ss.step = None, None, 1
+        go("create" if ss.account else "home")
+    courses = [c for c in api("GET", "/courses") if c["status"] == "done"][:12]
+    with st.container(key="history", gap=None):
+        st.caption(t("my_courses") if courses else t("no_courses"))
+        rules = []
+        for c in courses:
+            key = f"open_{c['id']}"
+            rules.append(f'.st-key-{key} button::before {{ background-image: url("{thumbnail(c["id"], ss.account["id"] if ss.account else None)}"); }}')
+            if c["id"] == ss.course_id and ss.page == "course":
+                rules.append(f".st-key-{key} button {{ background: #F1E8D8; font-weight: 600; }}")
+            draft = f"{t('draft')} · " if ss.account and c["owner"] and not c["published"] else ""
+            if st.button(draft + course_title(c), key=key, type="tertiary", width="stretch"):
+                open_course(c)
+        st.html(f"<style>{' '.join(rules)}</style>")
+    if ss.account:
+        if st.button(t("account"), icon=":material/person:", type="tertiary"):
+            go("account")
+        if st.button(t("sign_out"), icon=":material/logout:", type="tertiary"):
+            st.logout()
 
 
 # --------------------------------------------------------------------------- pages
 
 
+def page_account() -> None:
+    account = ss.account
+    drips([])
+    st.title(account["name"] or t("account"))
+    st.markdown(html.escape(account["email"]))
+    paints_button()
+    st.html(landing.CSS)
+    for col, plan, colour in zip(st.columns(len(plans()), gap="medium"), plans(), landing.PLAN_COLOURS):
+        with col, st.container(key=f"plan_{plan['id']}"):
+            st.html(landing.plan_card(plan, t, colour))
+            mine = plan["id"] == account["plan"]
+            st.button(t("plan_current") if mine else t("plan_soon"), key=f"choose_{plan['id']}", disabled=True, width="stretch")
+    st.space("medium")
+    if st.button(t("delete_title"), icon=":material/delete:", type="tertiary"):
+        confirm_delete()
+
+
+def confirm_delete() -> None:
+    @st.dialog(t("delete_title"))
+    def ask() -> None:
+        st.write(t("delete_text"))
+        if st.button(t("delete_confirm"), type="primary"):
+            api("DELETE", "/account")
+            ss.account = None
+            st.logout()
+
+    ask()
+
+
+def paints_button() -> None:
+    mine = ss.account["pigment_ids"]
+    label = t("my_paints", n=len(mine)) if mine else t("my_paints_default")
+    if st.button(label, icon=":material/palette:", key="my_paints", type="tertiary"):
+        go("paints")
+
+
 def page_home() -> None:
-    eyebrow(t("eyebrow_home"))
-    st.title(t("home_title"))
-    st.markdown(f'<p class="lead">{html.escape(t("home_lead"))}</p>', unsafe_allow_html=True)
-    with st.container(border=True):
-        st.subheader(f":material/upload: {t('upload_title')}")
-        up = st.file_uploader(t("upload_label"), type=["png", "jpg", "jpeg", "webp"], help=t("upload_help"))
-    if up is not None:
-        key = f"{up.name}-{up.size}"
-        if ss.get("uploaded_key") != key:
-            with st.spinner(t("uploading")):
-                ss.artwork = api("POST", "/artworks", files={"file": (up.name, up.getvalue(), up.type)})
-            ss.uploaded_key = key
-    if ss.artwork:
-        st.image(fetch_bytes(f"/artworks/{ss.artwork['id']}/image"), width="stretch", alt=t("alt_uploaded"))
-        if st.button(t("continue_materials"), type="primary", icon=":material/arrow_forward:"):
-            go("materials")
+    page_gallery() if ss.account else page_create()
+
+
+def page_gallery() -> None:
+    """What every signed-in person sees first: the tutorials ready to be painted."""
+    drips([])
+    st.title(t("gallery_title"))
+    st.markdown(t("gallery_lead"))
+    paints_button()
+    tutorials = api("GET", "/catalogue")
+    if not tutorials:
+        st.info(t("gallery_empty_admin" if is_admin() else "gallery_empty"), icon=":material/brush:")
+    picture_grid(tutorials, "gallery", lambda c: tutorial_card(c, start_tutorial))
+
+
+def start_tutorial(entry: dict) -> None:
+    c = api("GET", f"/courses/{entry['id']}")
+    progress = api("GET", f"/courses/{c['id']}/progress")
+    api("PUT", f"/courses/{c['id']}/progress", json={k: progress[k] for k in ("current_step", "completed_steps")})  # now in "my tutorials"
+    open_course(c)
+
+
+def page_paints() -> None:
+    """The learner's own tubes: every mix of the gallery follows them."""
+    drips([])
+    st.title(t("paints_title"))
+    st.markdown(t("paints_lead"))
+    chosen = paints_form(ss.account["pigment_ids"])
+    if not chosen:
+        st.warning(t("need_paint"))
+    back = "course" if ss.course_id else "home"
+    with st.container(horizontal=True):
+        if st.button(t("back"), icon=":material/arrow_back:"):
+            go(back)
+        if st.button(t("paints_save"), type="primary", icon=":material/check:", disabled=not chosen):
+            ss.account = api("PUT", "/account/paints", json={"pigment_ids": chosen})
+            go(back)
+
+
+def bank_card(p: dict) -> None:
+    st.image(card_picture(f"/bank/{p['bank_id']}/image", ss.account["id"] if ss.account else None), width="stretch", alt=p["title_fr"])
+    title = html.escape(p[f"title_{ss.lang}"])
+    st.html(f'<div class="tile"><b>{title}</b><span>{html.escape(byline(p))}</span></div>')
+    if st.button(t("bank_use"), key=f"use_{p['bank_id']}", icon=":material/auto_awesome:", width="stretch"):
+        ss.artwork, ss.course_id = api("POST", f"/bank/{p['bank_id']}/artwork"), None
+        go("materials")
+
+
+def page_create() -> None:
+    """Administrators (and the local studio): a painting of the bank, or a picture of one's own."""
+    local = ss.account is None
+    if local:
+        drips()
+        with st.container(key="hero"):
+            st.html(f'<h1 class="hero-title">{html.escape(t("home_title"))}</h1><p class="lead">{html.escape(t("home_lead"))}</p>')
+        upload_form()
+    else:
+        drips([])
+        st.title(t("create_title"))
+        st.markdown(t("create_lead"))
+    if paintings := api("GET", "/bank"):
+        if local:
+            st.subheader(t("bank_title"))
+        picture_grid(paintings, "bank", bank_card, per_row=4)
+        st.caption(t("bank_credit"))
+    else:
+        st.info(t("bank_empty"), icon=":material/image:")
+    if not local:
+        st.subheader(t("upload_other"))
+        st.caption(t("upload_rights"))
+        upload_form()
+
+
+def upload_form() -> None:
+    with st.container(key="drop"):
+        st.subheader(t("upload_title"))
+        summary = st.empty()
+        with st.expander(t("my_materials"), icon=":material/palette:"):
+            materials = materials_form()
+        if materials is None:
+            st.warning(t("need_paint_brush"))
+        else:
+            ss.materials = materials
+            summary.markdown(":material/check_circle: " + t("materials_summary", level=t(materials["level"]),
+                             paints=len(materials["pigment_ids"]), brushes=len(materials["brush_ids"])))
+        allowed = quota_allows()
+        up = st.file_uploader(t("upload_label"), type=["png", "jpg", "jpeg", "webp"], help=t("upload_help"),
+                              disabled=materials is None or not allowed)
+        st.caption(t("upload_starts"))
+    if up is not None and materials is not None and allowed:  # generation starts right away; leaving the page empties the uploader
+        with st.spinner(t("uploading")):
+            ss.artwork = api("POST", "/artworks", files={"file": (up.name, up.getvalue(), up.type)})
+        start_course(ss.artwork["id"], materials)
+
+
+def start_course(artwork_id: str, materials: dict, reuse_pictures: bool = True) -> None:
+    course = api("POST", "/courses", json={"artwork_id": artwork_id, "materials": materials, "reuse_pictures": reuse_pictures})
+    ss.course_id, ss.step = course["id"], 1
+    go("course")
 
 
 def page_materials() -> None:
-    eyebrow(t("eyebrow_materials"))
+    """Choose the materials of a painting of the bank, or change those of a tutorial and generate it again."""
+    drips([])
     st.title(t("materials_title"))
-    st.caption(t("materials_caption"))
+    materials = materials_form()
+    if materials is None:
+        st.warning(t("need_paint_brush"))
+    allowed = quota_allows()
+    again = bool(ss.course_id) and st.toggle(t("redo_pictures"), help=t("redo_pictures_help"))
+    with st.container(horizontal=True):
+        if st.button(t("back"), icon=":material/arrow_back:"):
+            go("course" if ss.course_id else "create" if ss.account else "home")
+        if st.button(t("create_course"), type="primary", icon=":material/auto_awesome:", disabled=materials is None or not allowed):
+            ss.materials = materials
+            start_course(ss.artwork["id"], materials, reuse_pictures=not again)
+
+
+def materials_form() -> dict | None:
+    """Level, paints and brushes, already filled in. None when no paint or no brush is chosen."""
     prev = ss.materials or {}
 
     level = st.segmented_control(
@@ -169,8 +567,27 @@ def page_materials() -> None:
     ) or "beginner"
 
     st.subheader(t("your_paints"))
+    chosen = paints_form(prev.get("pigment_ids"))
+
+    st.subheader(t("your_brushes"))
+    owned_prev = prev.get("brush_ids", ["flat", "round", "detail"])
+    brush_ids: list[str] = []
+    for col, b in zip(st.columns(5), brushes()):
+        with col:
+            # Decorative: the shape is described in words just below.
+            st.image(brush_svg(b["id"]), width="stretch", alt="")
+            if st.checkbox(brush_name(b["id"], b["name"], ss.lang), value=b["id"] in owned_prev, key=f"brush_{b['id']}"):
+                brush_ids.append(b["id"])
+            st.caption(brush_shape(b["id"], ss.lang))
+
+    if not chosen or not brush_ids:
+        return None
+    return {"level": level, "pigment_ids": chosen, "brush_ids": brush_ids, "language": ss.lang}
+
+
+def paints_form(before: list[str] | None) -> list[str]:
     pigs = pigments()
-    selected_prev = set(prev.get("pigment_ids") or [p["id"] for p in pigs if p["default"]])
+    selected_prev = set(before or [p["id"] for p in pigs if p["default"]])
     chosen: list[str] = []
     for title, group in ((t("basic_palette"), [p for p in pigs if p["default"]]),
                          (t("extra_tubes"), [p for p in pigs if not p["default"]])):
@@ -178,76 +595,122 @@ def page_materials() -> None:
         cols = st.columns(5)
         for i, p in enumerate(group):
             with cols[i % 5]:
-                st.markdown(f'<div class="chip" style="background:{p["display_hex"]}"></div>', unsafe_allow_html=True)
+                st.markdown(f'<div class="chip">{dab(p["display_hex"], i)}</div>', unsafe_allow_html=True)
                 if st.checkbox(pigment_name(p["id"], p["name"], ss.lang), value=p["id"] in selected_prev, key=f"pig_{p['id']}"):
                     chosen.append(p["id"])
     st.markdown(f"**{t('selected')}** " + "".join(
         swatch(p["display_hex"], pigment_name(p["id"], p["name"], ss.lang)) for p in pigs if p["id"] in chosen),
         unsafe_allow_html=True)
 
-    br = {b["id"]: brush_name(b["id"], b["name"], ss.lang) for b in brushes()}
-    brush_ids = st.pills(t("your_brushes"), list(br), selection_mode="multi",
-                         default=prev.get("brush_ids", ["flat", "round", "detail"]), format_func=br.get)
+    return chosen
 
 
-    ok = bool(chosen) and bool(brush_ids)
-    if not ok:
-        st.warning(t("need_paint_brush"))
-    with st.container(horizontal=True):
-        if st.button(t("back"), icon=":material/arrow_back:"):
-            go("home")
-        if st.button(t("study_painting"), type="primary", icon=":material/arrow_forward:", disabled=not ok):
-            ss.materials = {"level": level, "pigment_ids": chosen, "brush_ids": list(brush_ids),
-                            "language": ss.lang}
-            go("analysis")
+def difficulty_line(d: dict | None, legacy: str) -> None:
+    """Difficulty out of 5 (1-2 beginner, 3 intermediate, 4-5 experienced) on one line."""
+    if not d:
+        st.html(f'<span class="pill olive">{t(legacy)}</span>')
+        return
+    dots = "".join(f'<i class="dot{" on" if i < d["score"] else ""}"></i>' for i in range(5))
+    label = t("difficulty_label", score=d["score"], level=t("lvl_" + d["level"]))
+    st.html(f'<div style="display:flex;align-items:center;gap:.8rem;flex-wrap:wrap"><b>{html.escape(t("difficulty_title"))}</b>'
+            f'<span class="dots" role="img" aria-label="{html.escape(label)}">{dots}</span>'
+            f'<span class="pill olive">{html.escape(t("lvl_" + d["level"]))}</span></div>')
 
 
-def page_analysis() -> None:
-    eyebrow(t("eyebrow_analysis"))
-    st.title(t("analysis_title"))
-    ss.materials["language"] = ss.lang
-    with st.spinner(t("studying")):
-        a = api("POST", f"/artworks/{ss.artwork['id']}/analysis", json=ss.materials)
-    left, right = st.columns([3, 2], gap="large")
-    with left:
-        st.image(fetch_bytes(f"/artworks/{ss.artwork['id']}/image"), width="stretch", alt=t("alt_studied"))
-        st.subheader(t("main_colours"))
-        st.markdown("".join(swatch(c["hex"], f'{c["name"]} · {t(c["where"])}', big=True) + "<br>" for c in a["dominant_colors"]),
-                    unsafe_allow_html=True)
-    with right:
-        st.subheader(a["subject"])
-        st.markdown(f'<span class="pill olive">{t(a["difficulty"])}</span>'
-                    + "".join(f'<span class="pill">{html.escape(x)}</span>' for x in a["techniques"][:5]),
-                    unsafe_allow_html=True)
-        st.write("")
-        card((t("composition"), a["composition"]))
-        card((t("background"), a["background"]), (t("middle_ground"), a["middle_ground"]), (t("foreground"), a["foreground"]))
-        card((t("light"), a["lighting"]), (t("shadows"), a["shadows"]), (t("harmony"), a["color_relationships"]))
-        st.subheader(t("suggested_order"))
+def analysis_details(a: dict) -> None:
+    """Everything the analysis found, for the curious: hidden by default."""
+    difficulty_line(a.get("difficulty_score"), a["difficulty"])
+    one, two = st.columns(2, gap="large")
+    with one:
+        st.markdown(f"**{t('suggested_order')}**")
         st.markdown("\n".join(f"{i}. {o}" for i, o in enumerate(a["painting_order"], 1)))
-        if a.get("observations"):
-            with st.expander(t("seen_vs_interpreted")):
-                for o in a["observations"]:
-                    label = t("seen") if o["certainty"] == "observed" else t("interpreted")
-                    st.markdown(f"**{label}** — {o['text']}")
-    with st.container(horizontal=True):
-        if st.button(t("back_materials"), icon=":material/arrow_back:"):
-            go("materials")
-        if st.button(t("create_course"), type="primary", icon=":material/brush:"):
-            course = api("POST", "/courses", json={"artwork_id": ss.artwork["id"], "materials": ss.materials})
-            ss.course_id, ss.step = course["id"], 1
-            go("course")
+        st.markdown(f"**{t('techniques')}**")
+        st.markdown("\n".join(f"- {x}" for x in a["techniques"]))
+        reasons = (a.get("difficulty_score") or {}).get("reasons")
+        if reasons:
+            st.markdown(f"**{t('difficulty_why')}**")
+            st.markdown("\n".join(f"- {r}" for r in reasons))
+    with two:
+        for key, field in (("composition", "composition"), ("background", "background"), ("middle_ground", "middle_ground"),
+                           ("foreground", "foreground"), ("light", "lighting"), ("shadows", "shadows"),
+                           ("harmony", "color_relationships")):
+            st.markdown(f"**{t(key)}** — {a[field]}")
+    if a.get("observations"):
+        st.markdown(f"**{t('seen_vs_interpreted')}**")
+        for o in a["observations"]:
+            label = t("seen") if o["certainty"] == "observed" else t("interpreted")
+            st.markdown(f"- **{label}** — {o['text']}")
+    st.markdown(f"**{t('main_colours')}**")
+    st.html("".join(swatch(c["hex"], f'{c["name"]} · {where(c["where"])}') for c in a["dominant_colors"]))
+
+
+# The backend announces four phases (study, mixes, pictures, writing). The bar creeps inside each one.
+COURSE_PHASES = ((0.0, 0.05), (0.05, 0.2), (0.2, 0.25), (0.25, 0.65), (0.65, 0.97))
+
+
+def phases_html(phase: int) -> str:
+    items = []
+    for i in range(1, 5):
+        cls, state = ("past", "phase_done") if i < phase else ("now", "phase_now") if i == phase else ("", "phase_next")
+        current = ' aria-current="step"' if i == phase else ""
+        items.append(f'<li class="{cls}"{current}><b aria-label="{html.escape(t(state))}">{"✓" if i < phase else i}</b>'
+                     f'{html.escape(t(f"phase_{i}"))}</li>')
+    return f'<ol class="phases">{"".join(items)}</ol>'
+
+
+def colours_scene(c: dict) -> str:
+    mixes = [{"name": m["target_name"], "hex": m["target_hex"],
+              "parts": [{"name": pigment_name(p["pigment_id"], p["name"], ss.lang), "hex": p["display_hex"], "parts": p["parts"]}
+                        for p in m["components"]]}
+             for m in c["palette_mixes"].values() if m["components"]]
+    return mixes_scene(mixes, c.get("techniques_preview", []), t("colour_word"), t("technique_word")) if mixes else ""
 
 
 def wait_for_course(course_id: str) -> dict:
-    box = st.empty()
-    while True:
-        c = api("GET", f"/courses/{course_id}")
-        if c["status"] in ("done", "failed"):
-            box.empty()
-            return c
-        box.info(c["status_message"] or t("preparing"), icon=":material/hourglass_top:")
-        time.sleep(1.5)
+    """Until the tutorial is ready: the learner's painting builds up in 3D acrylic while it is studied,
+    then its colours splash and mix, with a few techniques."""
+    c = api("GET", f"/courses/{course_id}")
+    if c["status"] in ("done", "failed"):
+        return c
+    page = st.empty()
+    with page.container():
+        title, scene, steps, bar = st.empty(), st.empty(), st.empty(), st.empty()
+
+        def heading(lead: str) -> None:
+            title.html(f'<div class="center"><h1>{html.escape(t("loading_title"))}</h1><p>{html.escape(t(lead))}</p></div>')
+
+        heading("loading_lead")
+        scene.iframe(paint_scene(fetch_bytes(f"/artworks/{c['artwork_id']}/image")), height=440, tab_index=-1,
+                     alt=t("alt_paint_scene"))
+        shown, since, mixing = -1, time.monotonic(), False
+        while c["status"] not in ("done", "failed"):
+            phase = max(1, c.get("phase", 0))
+            if phase != shown:
+                shown, since = phase, time.monotonic()
+                steps.html(phases_html(phase))
+            if not mixing and (colours := colours_scene(c)):
+                mixing = True
+                heading("loading_mixes")
+                scene.iframe(colours, height=440, tab_index=-1, alt=t("alt_mixes_scene"))
+            lo, hi = COURSE_PHASES[phase]
+            bar.progress(lo + (hi - lo) * (1 - math.exp(-(time.monotonic() - since) / 40)))
+            time.sleep(1.0)
+            c = api("GET", f"/courses/{course_id}")
+        if c["status"] == "done":
+            steps.html(phases_html(5))
+            bar.progress(1.0)
+            time.sleep(0.8)
+    page.empty()
+    return c
+
+
+def mix_row(mixes: list[dict]) -> None:
+    """The mixes of a step side by side, on as many equal columns as fit (they stack on a phone)."""
+    per_row = 3 if len(mixes) in (3, 5, 6) else 4 if len(mixes) > 3 else 2
+    for start in range(0, len(mixes), per_row):
+        for i, (col, m) in enumerate(zip(st.columns(per_row), mixes[start:start + per_row], strict=False), start):
+            with col, st.container(key=f"mix_{i}", height="stretch"):
+                mix_card(m)
 
 
 def mix_card(m: dict) -> None:
@@ -255,12 +718,12 @@ def mix_card(m: dict) -> None:
     parts = "".join(swatch(c["display_hex"], f'{pigment_name(c["pigment_id"], c["name"], ss.lang)} × {c["parts"]}')
                     for c in m["components"])
     st.markdown(
-        f'<div class="card">{swatch(m["target_hex"], m["target_name"].capitalize(), big=True)}'
-        f' <span class="pill{" olive" if m["confidence"] == "high" else ""}">{conf}</span><br>{parts}'
-        f'<p style="margin-top:.6rem">{html.escape(m["proportions"])}</p></div>',
+        f'<div>{swatch(m["target_hex"], m["target_name"].capitalize(), big=True)}'
+        f' <span class="pill{" olive" if m["confidence"] == "high" else ""}">{conf}</span><br>{parts}</div>',
         unsafe_allow_html=True,
     )
-    with st.expander(t("adjust", name=m["target_name"])):
+    with st.expander(t("adjust")):
+        st.markdown(m["proportions"])
         st.markdown(f"**{t('lighter')}:** {m['how_to_lighten']}\n\n**{t('darker')}:** {m['how_to_darken']}\n\n"
                     f"**{t('warmer_cooler')}:** {m['warm_cool']}\n\n**{t('less_vivid')}:** {m['reduce_saturation']}")
         for n in m["notes"]:
@@ -270,7 +733,7 @@ def mix_card(m: dict) -> None:
 def course_pdf(course_id: str):
     """Deferred download: the PDF is only built when the button is clicked."""
     def build() -> bytes:
-        r = httpx.get(f"{API_URL}/courses/{course_id}/export.pdf", timeout=120, headers=API_HEADERS)
+        r = httpx.get(f"{API_URL}/courses/{course_id}/export.pdf", timeout=120, headers=account_headers())
         r.raise_for_status()
         return r.content
     return build
@@ -280,8 +743,45 @@ def save_progress(c: dict, step: int, done: set[int]) -> None:
     api("PUT", f"/courses/{c['id']}/progress", json={"current_step": step, "completed_steps": sorted(done)})
 
 
+def publication_bar(c: dict) -> None:
+    """Draft or in the gallery, for the administrator who made the tutorial."""
+    card_ = c["published"]
+    with st.container(horizontal=True, vertical_alignment="center", key="publication"):
+        if card_:
+            st.html(f'<span class="pill olive">{t("in_gallery_free" if card_["free"] else "in_gallery")}</span>')
+        else:
+            st.html(f'<span class="pill">{t("draft_only_you")}</span>')
+        if st.button(t("publish_edit") if card_ else t("publish"), icon=":material/public:", type="secondary" if card_ else "primary"):
+            publish_dialog(c)
+        if card_ and st.button(t("withdraw"), icon=":material/visibility_off:", type="tertiary"):
+            api("DELETE", f"/courses/{c['id']}/publication")
+            st.rerun()
+
+
+def publish_dialog(c: dict) -> None:
+    @st.dialog(t("publish"))
+    def ask() -> None:
+        source, card_ = api("GET", f"/artworks/{c['artwork_id']}")["source"], c["published"] or {}
+        lang = c["materials"]["language"]
+        title = st.text_input(t("publish_title"), value=card_.get("title") or (source or {}).get(f"title_{lang}") or c["analysis"]["subject"], max_chars=120)
+        artist, rights = "", True
+        if source:
+            st.caption(f"{byline(source)} · {source['credit']}")
+        else:
+            artist = st.text_input(t("publish_artist"), value=card_.get("artist", ""), max_chars=120)
+            rights = st.checkbox(t("publish_rights"), value=bool(card_))
+        free = st.toggle(t("publish_free"), value=card_.get("free", True), help=t("publish_free_help"))
+        if st.button(t("publish_confirm"), type="primary", disabled=not title.strip() or not rights):
+            api("POST", f"/courses/{c['id']}/publication",
+                json={"title": title, "free": free, "artist": artist, "rights_confirmed": rights})
+            st.rerun()
+
+    ask()
+
+
 def page_course() -> None:
     c = wait_for_course(ss.course_id)
+    mine = c["owner"] is not None or ss.account is None  # otherwise a learner in a tutorial of the gallery
     if c["status"] == "failed":
         st.error(c["status_message"])
         if st.button(t("try_again"), type="primary"):
@@ -291,13 +791,13 @@ def page_course() -> None:
         return
     # Courses follow the language switch: offline courses are rewritten (same images and progress);
     # AI-written ones cannot be translated without the AI, so we say so.
-    if (c.get("analysis") or {}).get("source") == "mock":
+    if mine and (c.get("analysis") or {}).get("source") == "mock":
         checked = f"lang_ok_{c['id']}_{ss.lang}"
         if not ss.get(checked):  # once per course and language; the backend skips up-to-date courses
             c = api("POST", f"/courses/{c['id']}/language", json={"language": ss.lang})
             ss[checked] = True
     elif c["materials"].get("language", "en") != ss.lang:
-        st.info(t("course_other_language"), icon=":material/translate:")
+        st.info(t("course_other_language" if mine else "course_one_language"), icon=":material/translate:")
     steps = c["steps"]
     n = len(steps)
     progress = api("GET", f"/courses/{c['id']}/progress")
@@ -305,8 +805,12 @@ def page_course() -> None:
     s = steps[ss.step - 1]
     done = set(progress["completed_steps"])
 
-    eyebrow(t("eyebrow_course"))
-    st.title(c["analysis"]["subject"])
+    drips([a["hex"] for a in c["analysis"]["dominant_colors"]], splash=False)
+    st.title(course_title(c))
+    if card_ := c["published"]:
+        st.caption(byline(card_))
+    if mine and ss.account and is_admin():
+        publication_bar(c)
     st.download_button(
         t("download_pdf"), data=course_pdf(c["id"]), file_name=f"{t('course').lower()}-{c['id'][:8]}.pdf",
         mime="application/pdf", icon=":material/print:", on_click="ignore", help=t("pdf_help"),
@@ -328,54 +832,76 @@ def page_course() -> None:
         tab1, tab2 = st.tabs([t("this_step"), t("original")])
         with tab1:
             if s["stage_image"]:
-                st.image(fetch_bytes(f"/courses/{c['id']}/files/{s['stage_image']}"), width="stretch",
-                         alt=t("alt_stage", n=s["number"]))
+                with st.container(key="canvas"):
+                    st.image(fetch_bytes(f"/courses/{c['id']}/files/{s['stage_image']}"), width="stretch",
+                             alt=t("alt_stage", n=s["number"]))
             if s.get("stage_source") == "mock_reconstruction":
                 st.warning(t("preview_warning"), icon=":material/info:")
             elif s.get("stage_position") == -1:
                 st.caption(t("sketch_caption"))
             st.caption(t("disclaimer"))
         with tab2:
-            st.image(fetch_bytes(f"/artworks/{c['artwork_id']}/image"), width="stretch", alt=t("alt_original"))
+            st.image(fetch_bytes(f"/courses/{c['id']}/original"), width="stretch", alt=t("alt_original"))
+            if (card_ or {}).get("credit"):
+                st.caption(f"{card_['credit']} · [{t('museum_page')}]({card_['url']})")
     with right:
         eyebrow(t("step_of", i=s["number"], n=n))
         st.header(s["title"])
-        b_name = brush_name(s["brush_id"], s["brush_name"], ss.lang)
-        st.markdown(f'<span class="pill olive">{html.escape(b_name)}</span>'
+        drawing = s.get("stage_position") == -1  # the composition is drawn, not painted
+        b_name = t("pencil") if drawing else brush_name(s["brush_id"], s["brush_name"], ss.lang)
+        if not drawing and (svg := brush_svg(s["brush_id"])):
+            st.image(svg, width=110, alt=brush_shape(s["brush_id"], ss.lang))
+        tools = "".join(f'<span class="pill olive">{html.escape(t("tool_" + x))}</span>' for x in s.get("tools") or [])
+        st.markdown(f'<span class="pill olive">{html.escape(b_name)}</span>{tools}'
                     f'<span class="pill">{html.escape(s["technique"])}</span>', unsafe_allow_html=True)
-        st.write("")
-        card((t("goal"), s["objective"]), (t("where"), s["area"]))
+        st.markdown(s["objective"])
+        st.caption(f":material/location_on: {s['area']}")
         st.subheader(t("what_to_do"))
         st.markdown("\n".join(f"{i}. {x}" for i, x in enumerate(s["instructions"], 1)))
-        if s["color_keys"]:
-            st.subheader(t("colours_to_mix"))
-            for k in s["color_keys"]:
-                if k in c["palette_mixes"]:
-                    mix_card(c["palette_mixes"][k])
-        card((t("you_should_see"), s["expected_result"]), (t("drying"), s["drying_advice"]))
+    if mixes := [c["palette_mixes"][k] for k in s["color_keys"] if k in c["palette_mixes"]]:
+        st.subheader(t("colours_to_mix"))
+        mix_row(mixes)
+    card((t("you_should_see"), s["expected_result"]))
+    if s.get("wait"):
+        st.markdown(f":material/{'water_drop' if s['wait'] == 'wet' else 'hourglass_top'}: {t('wait_' + s['wait'])}")
+    with st.expander(t("tips"), icon=":material/lightbulb:"):
+        st.markdown(f"**{t('drying')}** — {s['drying_advice']}")
         if s["common_mistakes"]:
-            with st.expander(t("mistakes")):
-                st.markdown("\n".join(f"- {m}" for m in s["common_mistakes"]))
+            st.markdown(f"**{t('mistakes')}**")
+            st.markdown("\n".join(f"- {m}" for m in s["common_mistakes"]))
 
-        is_done = st.checkbox(t("finished_step"), value=s["number"] in done, key=f"done_{c['id']}_{s['number']}")
-        if is_done != (s["number"] in done):
-            save_progress(c, ss.step, (done | {s["number"]}) if is_done else (done - {s["number"]}))
+    is_done = st.checkbox(t("finished_step"), value=s["number"] in done, key=f"done_{c['id']}_{s['number']}")
+    if is_done != (s["number"] in done):
+        save_progress(c, ss.step, (done | {s["number"]}) if is_done else (done - {s["number"]}))
+        st.rerun()
+
+    with st.container(horizontal=True):
+        if st.button(t("previous"), icon=":material/arrow_back:", disabled=ss.step == 1):
+            ss.step -= 1
+            save_progress(c, ss.step, done)
             st.rerun()
-
-        with st.container(horizontal=True):
-            if st.button(t("previous"), icon=":material/arrow_back:", disabled=ss.step == 1):
-                ss.step -= 1
-                save_progress(c, ss.step, done)
-                st.rerun()
-            if st.button(t("next"), icon=":material/arrow_forward:", type="primary", disabled=ss.step == n):
-                ss.step += 1
-                save_progress(c, ss.step, done)
-                st.rerun()
-            if st.button(t("change_paints"), icon=":material/palette:"):
-                ss.materials = c["materials"]
-                go("materials")
+        if st.button(t("next"), icon=":material/arrow_forward:", type="primary", disabled=ss.step == n):
+            ss.step += 1
+            save_progress(c, ss.step, done)
+            st.rerun()
+        if st.button(t("change_paints" if mine else "change_my_paints"), icon=":material/palette:"):
+            ss.materials = c["materials"]
+            go("materials" if mine else "paints")
+    with st.expander(t("more_analysis"), icon=":material/search:"):
+        analysis_details(c["analysis"])
 
 
-if ss.page != "home" and not ss.artwork:
+if (ss.page in ("materials", "course") and not ss.artwork or ss.page in ("account", "paints") and not ss.account
+        or ss.page in ("materials", "create") and not is_admin()):
     ss.page = "home"
-{"home": page_home, "materials": page_materials, "analysis": page_analysis, "course": page_course}[ss.page]()
+# On a page change, clear the previous page first: otherwise its faded content stays below the new one
+# for as long as the new page is busy (tutorial being generated).
+body = st.empty()
+if ss.get("shown_page") != ss.page:
+    ss.shown_page = ss.page
+    body.empty()
+    time.sleep(0.1)
+with body.container():
+    {"home": page_home, "materials": page_materials, "course": page_course, "account": page_account,
+     "create": page_create, "paints": page_paints}[ss.page]()
+page_footer()

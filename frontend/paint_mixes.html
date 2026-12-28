@@ -1,0 +1,165 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><style>
+  html,body{margin:0;height:100%;background:#FCF8F0;overflow:hidden;color:#2B2A27;font-family:"Instrument Sans","Source Sans 3","Source Sans Pro",system-ui,sans-serif}
+  #stage{height:calc(100vh - 128px);display:flex;align-items:center;justify-content:center}
+  #stage canvas{max-width:100%;max-height:100%;display:block}
+  #cap{height:128px;text-align:center;padding:0 12px;box-sizing:border-box}
+  #cap small{letter-spacing:2px;text-transform:uppercase;font-weight:700;font-size:12px;color:#4F5B2A}
+  #cap h2{font-family:"Source Serif 4","Source Serif Pro",Georgia,serif;font-size:25px;margin:2px 0 8px}
+  #cap p{margin:0;font-size:16px;color:#5E594F}
+  #chips{display:flex;justify-content:center;flex-wrap:wrap;gap:6px 16px;font-size:16px}
+  #chips span{display:inline-flex;align-items:center;gap:7px;opacity:0;transform:translateY(8px);transition:.35s}
+  #chips span.on{opacity:1;transform:none}
+  #chips i{width:20px;height:20px;border-radius:50%;border:2px solid #fff;box-shadow:0 0 0 1px #B9AE96}
+</style></head><body><div id="stage"></div>
+<div id="cap"><small id="kind"></small><h2 id="name"></h2><div id="chips"></div><p id="tip"></p></div>
+<script>
+// While the tutorial is written: each future colour splashes onto the canvas as its paints, then a
+// brush stirs them into the target colour; techniques are shown as real strokes. Everything is
+// drawn on a colour map and a thickness map, which WebGL lights as thick acrylic relief.
+const DATA = __DATA__;
+const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+const W = 1000, H = 330, CX = W / 2, CY = H / 2;
+const make = () => Object.assign(document.createElement("canvas"), {width: W, height: H});
+const colour = make(), relief = make(), c = colour.getContext("2d"), h = relief.getContext("2d");
+const rnd = (a, b) => a + Math.random() * (b - a), clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
+const rgb = x => [1, 3, 5].map(i => parseInt(x.slice(i, i + 2), 16));
+const lerp = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t);
+const css = (v, tone = 0, a = 1) => `rgba(${v.map(x => clamp(x + tone, 0, 255) | 0).join()},${a})`;
+const grey = v => `rgb(${v | 0},${v | 0},${v | 0})`;
+
+const BG = "#FCF8F0", FLAT = 26;
+function wipe(alpha) {
+  for (const [g, s] of [[c, BG], [h, grey(FLAT)]]) { g.globalAlpha = alpha; g.fillStyle = s; g.fillRect(0, 0, W, H); g.globalAlpha = 1; }
+}
+
+// ---- paint gestures: each has a start time and a length, and draws from progress a to b
+function splash(at, x, y, r, col) {
+  const wob = Array.from({length: 5}, (_, i) => [rnd(.02, .085), rnd(0, 6.3), i + 2]);
+  const drops = Array.from({length: 16}, () => ({a: rnd(0, 6.3), d: r * rnd(1.12, 1.95), s: r * rnd(.05, .17), trail: Math.random() < .45}));
+  const v = rgb(col);
+  const blob = (g, cx, cy, rad, w) => { g.beginPath();
+    for (let i = 0; i <= 60; i++) { const a = i / 60 * 2 * Math.PI, q = rad * (1 + w.reduce((s, [m, p, k]) => s + m * Math.sin(k * a + p), 0)); g.lineTo(cx + q * Math.cos(a), cy + q * Math.sin(a)); }
+    g.closePath(); g.fill(); };
+  const dome = (cx, cy, rad, w, top) => {  // thick rim, softer centre, like a dropped blob of paint
+    const z = h.createRadialGradient(cx - rad * .1, cy - rad * .1, 0, cx, cy, rad * 1.12);
+    z.addColorStop(0, grey(top * .82)); z.addColorStop(.6, grey(top)); z.addColorStop(.86, grey(top * .72)); z.addColorStop(1, grey(FLAT + 22));
+    h.fillStyle = z; blob(h, cx, cy, rad, w); c.fillStyle = css(v); blob(c, cx, cy, rad, w); };
+  return {at, dur: .5, draw(a, b) {
+    const grow = 1 - Math.pow(1 - b, 3);
+    for (const q of drops) { const d = q.d * grow; if (d > r * .8 && (q.trail || b > .97)) dome(x + d * Math.cos(q.a), y + d * Math.sin(q.a), q.s * (b > .97 ? 1 : .55 - .3 * b), [], 150); }
+    dome(x, y, r * grow, wob, 215);
+  }};
+}
+function brush(at, dur, path, size, tint, o = {}) {
+  const n = o.n || Math.max(5, Math.min(26, Math.round(size * .85))), width = 2 * size / n * 1.6;
+  const hairs = Array.from({length: n}, (_, b) => ({o: n > 1 ? b / (n - 1) * 2 - 1 : 0, tone: rnd(-12, 12), z: rnd(95, 185), from: rnd(0, o.rag ?? .05), to: 1 - rnd(0, o.rag ?? .05), ph: rnd(0, 9)}));
+  const at2 = (t, k) => { const p = path(t), q = path(Math.min(1, t + .004)), r = path(Math.max(0, t - .004)), dx = q[0] - r[0], dy = q[1] - r[1], l = Math.hypot(dx, dy) || 1, s = size * (o.taper ? o.taper(t) : 1); return [p[0] - dy / l * k * s, p[1] + dx / l * k * s]; };
+  return {at, dur, draw(a, b) {
+    c.lineCap = h.lineCap = "round";
+    const steps = Math.max(1, Math.ceil((b - a) * (o.steps || 30)));
+    for (let s = 0; s < steps; s++) { const t0 = a + (b - a) * s / steps, t1 = a + (b - a) * (s + 1) / steps;
+      for (const q of hairs) {
+        if (t1 < q.from || t0 > q.to || (o.dry && Math.sin(q.ph + t0 * 26 + q.o * 9) + Math.sin(q.ph * 3 + t0 * 61) < o.dry)) continue;
+        const p = at2(t0, q.o), e = at2(t1, q.o), z = Math.min(235, q.z + (Math.abs(q.o) > .8 ? 45 : 0));
+        c.strokeStyle = css(tint(t0, q), q.tone, o.alpha || 1); c.lineWidth = h.lineWidth = Math.max(1.4, width * (o.taper ? o.taper(t0) : 1));
+        c.beginPath(); c.moveTo(...p); c.lineTo(...e); c.stroke();
+        if (!o.alpha) { h.strokeStyle = grey(z); h.beginPath(); h.moveTo(...p); h.lineTo(...e); h.stroke(); }
+      } }
+  }};
+}
+const line = (x0, y0, x1, y1, bend = 0) => t => [x0 + (x1 - x0) * t, y0 + (y1 - y0) * t + bend * 4 * t * (1 - t)];
+
+// ---- slides
+function mixSlide(m, i, total) {
+  const n = m.parts.length, most = Math.max(...m.parts.map(p => p.parts)), target = rgb(m.hex), gap = Math.min(150, 480 / n);
+  const spots = m.parts.map((p, k) => ({x: CX + (k - (n - 1) / 2) * gap, y: CY + (k % 2 ? 18 : -18) * (n > 1), r: 30 + 40 * Math.sqrt(p.parts / most), v: rgb(p.hex), hex: p.hex}));
+  const acts = spots.map((s, k) => splash(.25 + k * .5, s.x, s.y, s.r, s.hex)), t0 = .25 + n * .5 + .5;
+  if (n > 1) {
+    const reach = (n - 1) / 2 * gap + 45;
+    const path = t => { const a = t * 2 * Math.PI * 7, k = .12 + .88 * Math.abs(Math.sin(a * .37 + .6)), rx = reach + (125 - reach) * clamp(t * 1.6); return [CX + rx * k * Math.cos(a), CY + 96 * k * Math.sin(a)]; };
+    acts.push(brush(t0, 3.4, path, 25, (t, q) => {
+      const x = path(t)[0]; let near = spots[0]; for (const s of spots) if (Math.abs(s.x - x) + 40 * Math.sin(q.ph + t * 30) < Math.abs(near.x - x)) near = s;
+      const k = clamp((t * 1.5 - .12) + .22 * Math.sin(q.ph + t * 22) * (1 - t)); return lerp(near.v, target, t > .82 ? 1 : k * k * (3 - 2 * k)); }, {steps: 420, rag: 0}));
+  }
+  return {kind: `${DATA.text.colour} ${i + 1} / ${total}`, name: m.name, parts: m.parts, acts, end: t0 + (n > 1 ? 3.4 : 0) + 2.4, land: k => .25 + k * .5 + .2};
+}
+function techniqueSlide(q) {
+  const pal = DATA.mixes.map(m => rgb(m.hex)), pick = i => pal[i % pal.length] || [90, 102, 48], acts = [], id = q.id;
+  const byLight = [...pal].sort((a, b) => a[0] + a[1] + a[2] - b[0] - b[1] - b[2]), dark = byLight[0] || pick(0), pale = byLight[byLight.length - 1] || pick(1);
+  if (/gradient|soft/.test(id)) for (let j = 0; j < 8; j++) { const v = lerp(dark, pale, j / 7), d = j % 2; acts.push(brush(.2 + j * .38, .55, line(d ? 760 : 240, 40 + j * 35, d ? 240 : 760, 40 + j * 35, rnd(-6, 6)), 23, () => v)); }
+  else if (/dry|scumbling/.test(id)) for (let j = 0; j < 5; j++) acts.push(brush(.2 + j * .6, .6, line(230, 60 + j * 52, 770, 52 + j * 52, rnd(-14, 14)), 27, () => pick(j), {dry: .35, rag: .15}));
+  else if (/stippling|tapping|highlights/.test(id)) for (let j = 0; j < 90; j++) { const a = rnd(0, 6.3), d = 135 * Math.sqrt(Math.random()), x = CX + 1.5 * d * Math.cos(a), y = CY + d * Math.sin(a); acts.push(brush(.2 + j * .035, .14, line(x, y, x + rnd(-6, 6), y - 15), 8, () => pick(j))); }
+  else if (/line|edges|sketch/.test(id)) for (let j = 0; j < 7; j++) acts.push(brush(.2 + j * .45, .7, line(240, 45 + j * 40, 760, 45 + j * 40, (j % 2 ? 1 : -1) * rnd(12, 26)), 6, () => pick(j), {taper: t => .25 + .75 * Math.sin(Math.PI * clamp(t, .02, .98))}));
+  else if (/petal/.test(id)) { for (let j = 0; j < 9; j++) { const a = j / 9 * 6.283; acts.push(brush(.2 + j * .3, .5, line(CX + 135 * Math.cos(a), CY + 135 * Math.sin(a), CX + 16 * Math.cos(a), CY + 16 * Math.sin(a), 6), 30, t => lerp(pale, pick(1), t * .6), {taper: t => Math.max(.12, Math.pow(Math.sin(Math.PI * (.12 + .86 * t)), .7))})); } acts.push(splash(3.1, CX, CY, 22, "#E3B62B")); }
+  else if (/glaz/.test(id)) { for (let j = 0; j < 5; j++) acts.push(brush(.2 + j * .3, .5, line(240, 60 + j * 52, 760, 60 + j * 52), 30, () => pale)); for (let j = 0; j < 3; j++) acts.push(brush(2.1 + j * .4, .6, line(500, 80 + j * 85, 790, 80 + j * 85), 46, () => dark, {alpha: .3})); }
+  else for (let j = 0; j < 12; j++) { const k = j / 4 | 0, x = 255 + k * 172; acts.push(brush(.2 + j * .27, .42, line(x, 62 + (j % 4) * 68, x + 148, 62 + (j % 4) * 68, rnd(-8, 8)), 34, () => pick(k))); }
+  return {kind: DATA.text.technique, name: q.name, tip: q.tip, acts, end: Math.max(...acts.map(a => a.at + a.dur)) + 2.6};
+}
+const slides = [], tech = [...DATA.techniques];
+DATA.mixes.forEach((m, i) => { slides.push(() => mixSlide(m, i, DATA.mixes.length)); if (i % 2 && tech.length) { const q = tech.shift(); slides.push(() => techniqueSlide(q)); } });
+tech.forEach(q => slides.push(() => techniqueSlide(q)));
+
+let cur = null, clock = 0, at = 0;
+const el = id => document.getElementById(id);
+function open() {
+  cur = slides[at++ % slides.length](); clock = 0;
+  for (const a of cur.acts) a.p = 0;
+  el("kind").textContent = cur.kind; el("name").textContent = cur.name.charAt(0).toUpperCase() + cur.name.slice(1); el("tip").textContent = cur.tip || "";
+  el("chips").replaceChildren(...(cur.parts || []).map(p => { const s = document.createElement("span"), i = document.createElement("i"); i.style.background = p.hex; s.append(i, `${p.parts} × ${p.name}`); return s; }));
+}
+function step(dt) {
+  clock += dt;
+  for (const a of cur.acts) { const p = clamp((clock - a.at) / a.dur); if (p > a.p) { a.draw(a.p, p); a.p = p; } }
+  [...el("chips").children].forEach((s, k) => { if (clock > cur.land(k)) s.classList.add("on"); });
+  if (clock > cur.end) { wipe(.16); if (clock > cur.end + .55) { wipe(1); open(); } }
+}
+wipe(1);
+if (slides.length) open();
+
+// ---- light
+const view = document.createElement("canvas"), gl = view.getContext("webgl", {antialias: false});
+view.width = W * 1.5; view.height = H * 1.5;
+el("stage").appendChild(gl ? view : colour);
+let render = () => {};
+if (gl) {
+  const FS = `precision highp float; varying vec2 uv; uniform sampler2D col, hgt; uniform vec2 px; uniform vec3 lamp;
+    float H(vec2 o){ return texture2D(hgt, uv + o * px).r; }
+    void main(){ float z = H(vec2(0.));
+      float gx = H(vec2(1.,0.)) - H(vec2(-1.,0.)) + .7 * (H(vec2(3.,0.)) - H(vec2(-3.,0.)));
+      float gy = H(vec2(0.,1.)) - H(vec2(0.,-1.)) + .7 * (H(vec2(0.,3.)) - H(vec2(0.,-3.)));
+      vec3 n = normalize(vec3(-gx * 1.7, -gy * 1.7, 1.)), p = vec3((uv - .5) * vec2(3.03, 1.), z * .06);
+      vec3 l = normalize(lamp - p), m = normalize(l + vec3(0., 0., 1.));
+      float thick = smoothstep(.12, .3, z);
+      float shade = clamp(max(H(-lamp.xy * 5.), H(-lamp.xy * 9. + vec2(0., 5.))) - z, 0., 1.);
+      vec3 paint = pow(texture2D(col, uv).rgb, vec3(2.2));
+      vec3 lit = paint * (.36 + .86 * max(dot(n, l), 0.)) + vec3(1., .97, .9) * pow(max(dot(n, m), 0.), 60.) * .42;
+      vec3 o = mix(paint * (1. - .5 * max(shade, clamp(H(vec2(-5., 7.)) - z, 0., 1.))), lit, thick);
+      gl_FragColor = vec4(pow(o, vec3(1. / 2.2)), 1.); }`;
+  const prog = gl.createProgram();
+  for (const [type, src] of [[gl.VERTEX_SHADER, "attribute vec2 p; varying vec2 uv; void main(){ uv = p * .5 + .5; gl_Position = vec4(p, 0., 1.); }"], [gl.FRAGMENT_SHADER, FS]]) {
+    const sh = gl.createShader(type); gl.shaderSource(sh, src); gl.compileShader(sh);
+    if (!gl.getShaderParameter(sh, gl.COMPILE_STATUS)) console.error(gl.getShaderInfoLog(sh));
+    gl.attachShader(prog, sh);
+  }
+  gl.linkProgram(prog); gl.useProgram(prog);
+  gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
+  const loc = gl.getAttribLocation(prog, "p"); gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
+  gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
+  const U = n => gl.getUniformLocation(prog, n), lamp = U("lamp");
+  [["col", 0], ["hgt", 1]].forEach(([n, i]) => { gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, gl.createTexture());
+    for (const [a, b] of [[gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE], [gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR]]) gl.texParameteri(gl.TEXTURE_2D, a, b);
+    gl.uniform1i(U(n), i); });
+  gl.uniform2f(U("px"), 1 / W, 1 / H); gl.viewport(0, 0, view.width, view.height);
+  let T = 0;
+  render = dt => { T += dt; [colour, relief].forEach((cv, i) => { gl.activeTexture(gl.TEXTURE0 + i); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, cv); });
+    gl.uniform3f(lamp, -.9 + .5 * Math.sin(T * .6), .9 + .2 * Math.cos(T * .5), 1.0); gl.drawArrays(gl.TRIANGLES, 0, 3); };
+}
+if (slides.length && still) {  // no motion: show each finished mix, one after the other
+  const show = () => { wipe(1); while (clock < cur.end) step(.05); render(0); setTimeout(() => { wipe(1); open(); show(); }, 6000); };
+  show();
+} else if (slides.length) {
+  let last = 0;
+  requestAnimationFrame(function f(now) { const dt = Math.min(.05, (now - (last || now)) / 1000); last = now; step(dt); render(dt); requestAnimationFrame(f); });
+}
+</script></body></html>

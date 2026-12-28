@@ -50,13 +50,18 @@ class ClaudeProvider:
                 "source": {"type": "base64", "media_type": media_type, "data": base64.b64encode(image).decode()},
             })
         content.append({"type": "text", "text": prompt})
-        with self.client.messages.stream(
-            model=self.model,
-            max_tokens=self.max_tokens,
-            system=system,
-            messages=[{"role": "user", "content": content}],
-        ) as stream:
-            msg = stream.get_final_message()
+        import anthropic
+
+        try:
+            with self.client.messages.stream(
+                model=self.model,
+                max_tokens=self.max_tokens,
+                system=system,
+                messages=[{"role": "user", "content": content}],
+            ) as stream:
+                msg = stream.get_final_message()
+        except anthropic.APIError as exc:
+            raise LLMError(f"Claude request failed: {exc}") from exc
         text = "".join(b.text for b in msg.content if b.type == "text")
         return parse_json(text)
 
@@ -78,12 +83,18 @@ class OpenAIProvider:
         if image is not None:
             url = f"data:{media_type};base64,{base64.b64encode(image).decode()}"
             content.insert(0, {"type": "image_url", "image_url": {"url": url}})
-        resp = self.client.chat.completions.create(
-            model=self.model,
-            max_tokens=self.max_tokens,
-            response_format={"type": "json_object"},
-            messages=[{"role": "system", "content": system}, {"role": "user", "content": content}],
-        )
+        import openai
+
+        try:
+            resp = self.client.chat.completions.create(
+                model=self.model,
+                # Current models reject the older `max_tokens`; this limit also counts reasoning tokens.
+                max_completion_tokens=self.max_tokens,
+                response_format={"type": "json_object"},
+                messages=[{"role": "system", "content": system}, {"role": "user", "content": content}],
+            )
+        except openai.APIError as exc:
+            raise LLMError(f"OpenAI request failed: {exc}") from exc
         return parse_json(resp.choices[0].message.content or "")
 
 

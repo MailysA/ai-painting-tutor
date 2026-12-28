@@ -4,6 +4,7 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Literal
 
+from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
@@ -16,10 +17,18 @@ class Settings(BaseSettings):
     data_dir: Path = PROJECT_ROOT / "data"
     knowledge_dir: Path = PROJECT_ROOT / "knowledge"
     prompts_dir: Path = PROJECT_ROOT / "prompts"
+    bank_dir: Path = PROJECT_ROOT / "data" / "bank"  # public-domain landscapes (python -m scripts.met_bank)
 
     # Required shared secret for the backend API. Generate with `python -c
     # "import secrets; print(secrets.token_urlsafe(32))"` and keep it out of source control.
     api_access_token: str | None = None
+
+    # local: your own computer, no account, no limit. public: visitors sign in and choose a tutorial in the
+    # gallery; only administrators create and publish them.
+    app_mode: Literal["local", "public"] = "local"
+    admin_emails: str = ""  # Google addresses of the administrators, separated by commas
+    global_daily_course_limit: int = Field(default=20, ge=0)  # tutorials the administrators can start per day
+    quota_timezone: str = "Europe/Paris"  # days change at midnight there
 
     # Multimodal LLM (artwork analysis + course writing)
     llm_provider: Literal["mock", "claude", "openai"] = "mock"

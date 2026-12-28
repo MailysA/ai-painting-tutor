@@ -38,6 +38,8 @@ def test_full_journey(tmp_path):
         assert r.status_code == 202
         course = client.get(f"/courses/{r.json()['id']}").json()  # TestClient runs background tasks before returning
         assert course["status"] == "done", course["status_message"]
+        assert course["phase"] == 0 and course["techniques_preview"]
+        assert all(q["name"] and q["tip"] for q in course["techniques_preview"])
         assert 8 <= len(course["steps"]) <= 12
         for step in course["steps"]:
             assert step["brush_id"] in materials["brush_ids"]

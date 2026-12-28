@@ -1,0 +1,64 @@
+import sys
+from pathlib import Path
+
+import pytest
+
+sys.path.insert(0, str(Path(__file__).parent.parent / "frontend"))
+import landing  # noqa: E402
+from i18n import t  # noqa: E402
+
+from backend.services import color_engine, knowledge  # noqa: E402
+
+
+def say(key, **kwargs):
+    return t(key, "fr", **kwargs)
+
+
+DEMO = {
+    "title": {"fr": "Les <foins>"}, "credit": "Anonyme, 1880", "ratio": 1.25, "original": "00.jpg",
+    "steps": [{"image": f"{i:02d}.jpg", "title": {"fr": f"Geste {i}"}, "text": {"fr": "Pose le ciel."}, "brush": "flat",
+               "mixes": [{"name": {"fr": "bleu pâle"}, "hex": "#AABBCC", "parts": [["primary_blue", "#1144AA", 1], ["titanium_white", "#FAFAF7", 4]]}]}
+              for i in range(1, 12)]}
+
+
+def play(d, lang="fr"):
+    return landing.demo_html(d, lambda k, **kw: t(k, lang, **kw), lang, lambda h, label: f"[{h} {label}]", str, str)
+
+
+def test_every_step_of_the_tutorial_is_shown():
+    page = play(DEMO)
+    assert page.count('class="l-step') == 12 and page.count('<button type="button"><img') == 12  # the painting, then 11 steps
+    assert "Étape 11 sur 11" in page and "Geste 11" in page and "[#1144AA primary_blue × 1]" in page
+    assert "Les &lt;foins&gt;" in page and "<foins>" not in page
+
+
+def test_a_missing_translation_falls_back_to_the_other_language():
+    assert "Geste 3" in play(DEMO, "en")
+
+
+def test_nothing_is_shown_without_an_exported_tutorial(tmp_path, monkeypatch):
+    monkeypatch.setattr(landing, "SHOWCASE", tmp_path)
+    assert landing.demo() is None
+
+
+def test_the_published_tutorial_is_complete():
+    if not (d := landing.demo()):
+        pytest.skip("no tutorial exported yet")
+    assert 8 <= len(d["steps"]) <= 12
+    for name in [d["original"], *(s["image"] for s in d["steps"])]:
+        assert (landing.SHOWCASE / name).is_file()
+    for s in d["steps"]:
+        assert set(s["title"]) == set(s["text"]) == {"fr", "en"}
+
+
+def test_example_mix_is_what_the_colour_engine_answers():
+    hex_, parts = landing.EXAMPLE_MIX
+    mix = color_engine.mix(hex_, [p.id for p in knowledge.pigments().values() if p.default])
+    assert [(c.pigment_id, c.display_hex, c.parts) for c in mix.components] == parts
+
+
+@pytest.mark.parametrize("lang", ["fr", "en"])
+def test_every_plan_has_its_texts(lang):
+    for plan in knowledge.plans().values():
+        card = landing.plan_card(plan.model_dump(), lambda k, **kw: t(k, lang, **kw), "#000000")
+        assert t("plan_gallery_all" if plan.full_gallery else "plan_gallery_free", lang) in card

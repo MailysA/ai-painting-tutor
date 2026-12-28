@@ -8,3 +8,16 @@ data/
 *.tmp
 .DS_Store
 eval/
+# Purchased ebooks: copyrighted, kept on this machine only
+docs/*.pdf
+# Google OAuth client downloaded from the console: contains the client secret
+**/client_secret*.json
+# Any other secret or local variant that must never leave this machine
+.env.*
+!.env.example
+*.pem
+*.key
+# Model weights and logs
+*.ckpt
+*.safetensors
+*.log

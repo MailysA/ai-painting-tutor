@@ -29,10 +29,11 @@ API key in `.env`. This calls a paid API.
 ```
 frontend/app.py                Streamlit UI (talks to the API only)
 backend/main.py                FastAPI app + /knowledge endpoints
-backend/api/                   artworks (upload, analysis) · courses (job, files, progress)
+backend/api/                   artworks (upload, analysis) · courses (job, files, progress) · gallery and bank
 backend/schemas/               Pydantic models (materials, artwork analysis, course)
 backend/services/
   color_engine.py              deterministic acrylic mixing engine (core business logic)
+  mix_model.py                 estimated colour of a paint mix, and best proportions
   vision_analyzer.py           measured colours + LLM analysis (or offline mock)
   inverse_painting.py          RunPod HTTP client + local mock provider
   course_generator.py          LLM or template course, with enforced business rules
@@ -49,11 +50,15 @@ prompts/                       analysis and course prompts
 - **Colours are measured, not guessed.** Dominant colours come from quantizing the image's pixels.
   The LLM only names and locates them; any HEX it invents is discarded.
 - **The LLM never writes pigment recipes.** `color_engine` classifies each target colour into a
-  family and picks the first documented recipe in `knowledge/mixing_recipes.json` whose paints the
-  user owns. It then adds white, a complementary paint, umber or black by explicit rules. HEX is used
-  only to choose and adjust a recipe, never mixed numerically. Recipes carry a confidence level.
-  Colours the palette cannot match are flagged with a suggested tube to add, and every recipe
-  recommends a test swatch.
+  family and compares the documented paint associations of `knowledge/mixing_recipes.json` that the
+  user can make. `mix_model.py` estimates the parts closest to the target (Kubelka-Munk: each paint
+  absorbs and scatters light), with at most two more paints; the simplest close mix wins.
+- **Mix confidence is an estimate, not a measurement.** It comes from the difference left between the
+  target and the modelled mix. The model rests on two typical looks per paint (`masstone_hex`, pure,
+  and `tint_hex`, 1 part in 10 of white) in `knowledge/acrylic_pigments.json`: edit them after
+  painting real swatches to tune the engine to your tubes. The slight cast of darks and greys is
+  below the model's precision and is added by rule. Colours out of reach name the tube that would
+  help, and every recipe recommends a test swatch.
 - **Each step is written from its own picture.** `stage_plan` compares every reconstructed stage
   with the previous one (the first with the model's grey starting canvas) and measures what changed:
   where on the canvas, how much of it, and in which colours. The course then has a composition step
@@ -69,6 +74,22 @@ prompts/                       analysis and course prompts
 - **Business rules are enforced after the LLM.** Recommended brushes are always ones the user
   owns, colour keys are validated, and the course must have 8–12 steps, or one step per picture
   when pictures are measured (one retry, then the offline course is used).
+- **Acrylic only.** The analysis treats every reference as an acrylic painting and describes it in
+  acrylic terms. It does not try to identify the original material.
+- **Difficulty out of 5.** 1–2 beginner, 3 intermediate, 4–5 experienced (`services/difficulty.py`).
+  Two measures from the pixels give a score that also works offline: how much of the image is edges
+  (detail) and how many colour families cover it (mixes). With an AI provider, the model's own 1–5
+  judgement (figures, perspective, reflections…) counts for 60 % and its reasons are shown.
+- **Generation starts at upload** (local mode and administrators). The upload form shows the preselected materials (editable in one fold);
+  adding an image creates the artwork and the course at once. Changing the paints later generates a new
+  course; the analysis of the picture is reused.
+- **The wait teaches something.** While the picture is studied, the learner's own painting builds up in
+  thick 3D acrylic (`frontend/paint_loader.html`). Mixes are computed next, before the slower pictures,
+  so the wait then shows each future colour splashing and being stirred, plus a few techniques
+  (`frontend/paint_mixes.html`). Plain WebGL, no library, still images with reduced motion. The backend
+  reports its progress in `Course.phase`.
+- **Little text on screen.** The audience is self-taught: details (analysis, drying, mistakes, colour
+  adjustments) are folded, and prompts ask for short sentences.
 - **Courses are generated as background jobs.** `POST /courses` returns immediately, and the UI
   polls `GET /courses/{id}`.
 - **Graceful degradation.** If the RunPod service is unreachable or not configured, the course
@@ -111,6 +132,43 @@ yourself, not your RunPod account key.
 
 The backend API requires `API_ACCESS_TOKEN`; the Streamlit frontend reads it from the environment
 or local `.env` file and sends it as a bearer token. Use HTTPS for a remotely hosted backend.
+
+## Accounts, gallery and administrators
+
+- `APP_MODE=local` (default): no account, no limit. Everything stays on your computer. To preview the
+  public landing page, open `http://localhost:8501/?vitrine=1`.
+- `APP_MODE=public`: **set it before opening the app to visitors.** They sign in with Google and choose a
+  tutorial in the gallery. They cannot upload or generate anything.
+
+**Administrators** are the Google addresses listed in `ADMIN_EMAILS`. Only they create tutorials (from the
+bank of paintings or their own picture), check them and publish them. A draft is visible only to the person
+who made it (the API answers 404 to others). A tutorial made with preview pictures cannot be published.
+Writing the same painting for another level reuses its pictures: no GPU time.
+
+**Bank of paintings**: `python -m scripts.met_bank` downloads the public-domain landscapes listed in
+`knowledge/landscape_bank.json` from the Metropolitan Museum of Art into `data/bank/` (free, no key).
+
+**Learners** have their own progress (`data/progress/<account>/`) and their own tubes: the mixes of every
+tutorial are recomputed for them by the colour engine, without AI.
+
+**Sign-in.** Streamlit handles it (`st.login`, OpenID Connect): the app never sees a password, and the
+session is a signed cookie that lasts 30 days. Copy `.streamlit/secrets.toml.example` to
+`.streamlit/secrets.toml` and fill it in. The API trusts the frontend (`API_ACCESS_TOKEN` plus the
+`X-Account-Id` header), so its port must stay private.
+
+**Plans** are in `knowledge/plans.json`: price, and whether they open the whole gallery or only the tutorials
+published as free. Payment is not implemented: plans with `"available": false` show "Coming soon". To give
+someone a plan by hand, change `plan` in `data/accounts/<id>.json`.
+
+**Limit**: `GLOBAL_DAILY_COURSE_LIMIT` (20) caps the tutorials all administrators start per day; failed ones are
+given back. Run a single API process: the count uses a local lock.
+
+**Deleting an account** erases its progress and, for an administrator, their drafts and pictures. Published
+tutorials must be withdrawn first.
+
+**Landing page tutorial**: the page plays a real tutorial, step by step. Export one with
+`python -m scripts.make_showcase <course id> --title "…" --credit "…"`; it writes `frontend/static/showcase/`, which is
+public: only use a painting you have the right to publish. Add the English texts by hand in `demo.json`.
 
 ## Dependency and image security
 

@@ -1,15 +1,37 @@
-# Locked light theme (cream / olive / charcoal), whatever the OS or browser dark-mode setting.
+# Locked light theme (white canvas, ultramarine, vermilion), whatever the OS dark-mode setting.
 [theme]
 base = "light"
-primaryColor = "#5A6630"            # olive, dark enough for white button text
-linkColor = "#4F5B2A"
-backgroundColor = "#F6F1E7"         # warm cream
-secondaryBackgroundColor = "#EAE2D0"
-textColor = "#2B2A27"               # charcoal
-borderColor = "#D8CFBB"
-font = "sans-serif"
-headingFont = "serif"
-baseRadius = "medium"
+primaryColor = "#2236B0"            # ultramarine
+linkColor = "#2236B0"
+backgroundColor = "#FCF8F0"         # primed canvas: same colour as the paint scenes, so they melt into the page
+secondaryBackgroundColor = "#F3EADB"
+textColor = "#17193A"               # blue-black ink
+borderColor = "#DED3BF"
+font = "'Instrument Sans', sans-serif"
+headingFont = "'Bricolage Grotesque', sans-serif"
+headingFontWeights = [800, 700, 700, 600, 600, 600]
+baseRadius = "large"
+buttonRadius = "full"
+
+# Served by the app itself (frontend/static): no call to an outside font service.
+[[theme.fontFaces]]
+family = "Bricolage Grotesque"
+url = "app/static/bricolage.woff2"
+weight = "400 800"
+
+[[theme.fontFaces]]
+family = "Instrument Sans"
+url = "app/static/instrument.woff2"
+weight = "400 700"
+
+[theme.sidebar]
+backgroundColor = "#FCF8F0"         # same as the page: the history stays quiet
+
+[server]
+enableStaticServing = true
+
+[client]
+toolbarMode = "minimal"           # no developer buttons over the paint
 
 [browser]
 gatherUsageStats = false

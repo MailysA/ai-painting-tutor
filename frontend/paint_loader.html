@@ -1,0 +1,172 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><style>
+  html,body{margin:0;height:100%;background:#FCF8F0;overflow:hidden}
+  #wrap{position:relative;height:100vh;display:flex;align-items:center;justify-content:center}
+  #shadow{position:absolute;left:22%;right:22%;bottom:5%;height:9%;border-radius:50%;background:rgba(43,42,39,.34);filter:blur(22px)}
+  #gl{position:relative;width:100%;height:100%;display:block}
+  #flat{position:relative;max-width:90%;max-height:88%;border-radius:4px;display:none}
+</style></head><body><div id="wrap"><div id="shadow"></div><canvas id="gl"></canvas></div>
+<script>
+// The learner's own painting, built up stroke by stroke in thick acrylic. Bristle strokes are drawn
+// on two hidden canvases (colour and paint thickness); WebGL then turns the thickness into real
+// relief on a tilted canvas lit by a moving lamp. No library and no network access.
+const SRC = "__IMAGE__";
+const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+try { frameElement.scrollIntoView({block: "center"}); } catch (e) {}
+
+const img = new Image();
+img.onload = start;
+img.src = SRC;
+
+function start() {
+  const k = 860 / Math.max(img.width, img.height);
+  const W = Math.round(img.width * k), H = Math.round(img.height * k);
+  const make = () => Object.assign(document.createElement("canvas"), {width: W, height: H});
+  const colour = make(), relief = make(), ref = make();
+  const c = colour.getContext("2d"), h = relief.getContext("2d"), r = ref.getContext("2d", {willReadFrequently: true});
+  r.drawImage(img, 0, 0, W, H);
+  const px = r.getImageData(0, 0, W, H).data;
+
+  // Bare primed canvas with its weave.
+  c.fillStyle = "#EFE8D9"; c.fillRect(0, 0, W, H);
+  h.fillStyle = "#1c1c1c"; h.fillRect(0, 0, W, H);
+  h.fillStyle = "rgba(255,255,255,.07)";
+  for (let y = 0; y < H; y += 4) for (let x = (y / 4 % 2) * 4; x < W; x += 8) h.fillRect(x, y, 4, 3);
+
+  // Small blurred brightness map: strokes follow the shapes of the painting.
+  const gw = Math.ceil(W / 14), gh = Math.ceil(H / 14), small = Object.assign(document.createElement("canvas"), {width: gw, height: gh});
+  const s = small.getContext("2d", {willReadFrequently: true});
+  s.imageSmoothingQuality = "high"; s.drawImage(img, 0, 0, gw, gh);
+  const sd = s.getImageData(0, 0, gw, gh).data;
+  const lum = (x, y) => { const i = 4 * (Math.min(gh - 1, Math.max(0, y)) * gw + Math.min(gw - 1, Math.max(0, x))); return .3 * sd[i] + .59 * sd[i + 1] + .11 * sd[i + 2]; };
+  const angleAt = (x, y) => {
+    const i = Math.floor(x / 14), j = Math.floor(y / 14);
+    const gx = lum(i + 1, j) - lum(i - 1, j), gy = lum(i, j + 1) - lum(i, j - 1);
+    if (Math.hypot(gx, gy) > 14) return Math.atan2(gy, gx) + Math.PI / 2;
+    return .5 * Math.sin(x / 130) + .6 * Math.cos(y / 110);
+  };
+  const rnd = (a, b) => a + Math.random() * (b - a);
+
+  function stroke(x, y, size) {
+    const xi = Math.min(W - 1, Math.max(0, x | 0)), yi = Math.min(H - 1, Math.max(0, y | 0)), i = 4 * (yi * W + xi);
+    const a = angleAt(xi, yi) + rnd(-.18, .18), len = size * rnd(2.6, 4), bend = rnd(-.35, .35) * size;
+    const n = Math.max(6, Math.min(24, Math.round(size * .8))), hairs = [];
+    for (let b = 0; b < n; b++) {
+      const o = (b / (n - 1)) * 2 - 1, tone = rnd(-13, 13);
+      const thick = Math.min(255, rnd(80, 185) + (Math.abs(o) > .78 ? 62 : 0));
+      hairs.push({o: o * size, from: rnd(0, .1), to: rnd(.84, 1),
+        col: `rgb(${px[i] + tone | 0},${px[i + 1] + tone | 0},${px[i + 2] + tone | 0})`, h: `rgb(${thick | 0},${thick | 0},${thick | 0})`});
+    }
+    return {x, y, ca: Math.cos(a), sa: Math.sin(a), len, bend, hairs, w: 2 * size / n * 1.7, t: 0, dur: rnd(.3, .55)};
+  }
+  function pull(st, t0, t1) {
+    c.lineCap = h.lineCap = "round"; c.lineWidth = h.lineWidth = st.w;
+    const at = (t, o) => { const u = (t - .5) * st.len, v = o + st.bend * 4 * t * (1 - t); return [st.x + u * st.ca - v * st.sa, st.y + u * st.sa + v * st.ca]; };
+    for (const q of st.hairs) {
+      const a = Math.max(t0, q.from), b = Math.min(t1, q.to);
+      if (b <= a) continue;
+      const p = at(a, q.o), e = at(b, q.o);
+      for (const [g, style] of [[c, q.col], [h, q.h]]) { g.strokeStyle = style; g.beginPath(); g.moveTo(p[0], p[1]); g.lineTo(e[0], e[1]); g.stroke(); }
+    }
+  }
+
+  // Large masses first, then finer and finer brushes, like the lesson itself.
+  const queue = [];
+  let when = .3;
+  for (const [size, secs] of [[44, 9], [25, 16], [14, 26], [8, 40]]) {
+    const n = Math.round(W * H / (size * size * 1.5)), pts = [];
+    for (let i = 0; i < n; i++) { const x = rnd(0, W), y = rnd(0, H); pts.push([x, y, y + rnd(0, H * .5)]); }
+    pts.sort((a, b) => a[2] - b[2]).forEach((p, i) => queue.push([when + secs * i / n, p[0], p[1], size]));
+    when += secs;
+  }
+  let next = 0, clock = 0, active = [], touch = 0;
+  function paint(dt) {
+    clock += dt;
+    while (next < queue.length && queue[next][0] <= clock) { const q = queue[next++]; active.push(stroke(q[1], q[2], q[3])); }
+    if (next >= queue.length && (touch += dt) > .12) { touch = 0; active.push(stroke(rnd(0, W), rnd(0, H), 9)); }
+    active = active.filter(st => { const t = Math.min(1, st.t + dt / st.dur); pull(st, st.t, t); st.t = t; return t < 1; });
+  }
+  if (still) for (const q of queue) pull(stroke(q[1], q[2], q[3]), 0, 1);
+
+  const view = document.getElementById("gl");
+  const gl = view.getContext("webgl", {alpha: true, antialias: true, premultipliedAlpha: true});
+  if (!gl || !gl.getParameter(gl.MAX_VERTEX_TEXTURE_IMAGE_UNITS)) {  // no 3D here: show the flat painting
+    view.style.display = "none"; colour.id = "flat"; colour.style.display = "block";
+    document.getElementById("wrap").appendChild(colour);
+    if (!still) { let l = 0; requestAnimationFrame(function f(n) { paint(Math.min(.05, (n - (l || n)) / 1000)); l = n; requestAnimationFrame(f); }); }
+    return;
+  }
+
+  const VS = `attribute vec2 p; uniform sampler2D hgt; uniform vec2 half_, fit, px; uniform float rx, ry, side; varying vec2 uv; varying vec3 pos;
+    void main(){ uv = p; float z = side;
+      if (side >= 0.) z = .045 * (texture2D(hgt, p).r * .4 + .15 * (texture2D(hgt, p + px).r + texture2D(hgt, p - px).r + texture2D(hgt, p + vec2(px.x, -px.y)).r + texture2D(hgt, p + vec2(-px.x, px.y)).r));
+      vec3 q = vec3((p * 2. - 1.) * half_, z);
+      q = vec3(q.x, q.y * cos(rx) - q.z * sin(rx), q.y * sin(rx) + q.z * cos(rx));
+      q = vec3(q.x * cos(ry) + q.z * sin(ry), q.y, -q.x * sin(ry) + q.z * cos(ry));
+      pos = q; float d = 3.4 - q.z; gl_Position = vec4(q.xy * fit * 3.4, -q.z * .2 * d, d); }`;
+  const FS = `precision highp float; varying vec2 uv; varying vec3 pos; uniform sampler2D col, hgt; uniform vec2 px; uniform float rx, ry, side; uniform vec3 lamp;
+    float H(vec2 o){ return texture2D(hgt, uv + o * px).r; }
+    void main(){ if (side < 0.) { gl_FragColor = vec4(vec3(.80, .76, .67) * (1. + side * 5.), 1.); return; }
+      float gx = H(vec2(1.,0.)) - H(vec2(-1.,0.)) + .5 * (H(vec2(2.5,0.)) - H(vec2(-2.5,0.)));
+      float gy = H(vec2(0.,1.)) - H(vec2(0.,-1.)) + .5 * (H(vec2(0.,2.5)) - H(vec2(0.,-2.5)));
+      vec3 n = normalize(vec3(-gx * 1.5, -gy * 1.5, 1.));
+      n = vec3(n.x, n.y * cos(rx) - n.z * sin(rx), n.y * sin(rx) + n.z * cos(rx));
+      n = vec3(n.x * cos(ry) + n.z * sin(ry), n.y, -n.x * sin(ry) + n.z * cos(ry));
+      vec3 l = normalize(lamp - pos), v = normalize(vec3(0., 0., 3.4) - pos), m = normalize(l + v);
+      float around = .25 * (H(vec2(5.,0.)) + H(vec2(-5.,0.)) + H(vec2(0.,5.)) + H(vec2(0.,-5.)));
+      float crease = clamp(1. - 1.1 * (around - H(vec2(0.))), .6, 1.1);
+      vec3 base = pow(texture2D(col, uv).rgb, vec3(2.2));
+      float dif = max(dot(n, l), 0.), spec = pow(max(dot(n, m), 0.), 48.);
+      vec3 o = base * (.34 + .95 * dif) * crease + vec3(1., .97, .9) * spec * .2;
+      gl_FragColor = vec4(pow(o, vec3(1. / 2.2)), 1.); }`;
+  const prog = gl.createProgram();
+  for (const [type, src] of [[gl.VERTEX_SHADER, "precision highp float;" + VS], [gl.FRAGMENT_SHADER, FS]]) {
+    const sh = gl.createShader(type); gl.shaderSource(sh, src); gl.compileShader(sh);
+    if (!gl.getShaderParameter(sh, gl.COMPILE_STATUS)) console.error(gl.getShaderInfoLog(sh));
+    gl.attachShader(prog, sh);
+  }
+  gl.linkProgram(prog); gl.useProgram(prog);
+  const U = name => gl.getUniformLocation(prog, name), u = {};
+  for (const name of ["half_", "fit", "px", "rx", "ry", "side", "lamp", "col", "hgt"]) u[name] = U(name);
+
+  const nx = 200, ny = Math.max(20, Math.round(200 * H / W)) > 300 ? 300 : Math.max(20, Math.round(200 * H / W)), v = [], idx = [];
+  for (let j = 0; j <= ny; j++) for (let i = 0; i <= nx; i++) v.push(i / nx, j / ny);
+  for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) { const a = j * (nx + 1) + i; idx.push(a, a + 1, a + nx + 1, a + 1, a + nx + 2, a + nx + 1); }
+  // Up to 60 501 vertices, so 16-bit indices are enough.
+  gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(v), gl.STATIC_DRAW);
+  gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint16Array(idx), gl.STATIC_DRAW);
+  const loc = gl.getAttribLocation(prog, "p"); gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
+
+  gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
+  const tex = [0, 1].map(i => { const t = gl.createTexture(); gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, t);
+    for (const [a, b] of [[gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE], [gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR]]) gl.texParameteri(gl.TEXTURE_2D, a, b);
+    return t; });
+  gl.uniform1i(u.col, 0); gl.uniform1i(u.hgt, 1); gl.uniform2f(u.px, 1 / W, 1 / H);
+  gl.enable(gl.DEPTH_TEST);
+
+  const long = Math.max(W, H), hw = W / long, hh = H / long;
+  gl.uniform2f(u.half_, hw, hh);
+  const shade = document.getElementById("shadow");
+  let mx = 0, my = 0, ex = 0, ey = 0, last = 0, T = 0;
+  addEventListener("pointermove", e => { mx = e.clientX / innerWidth - .5; my = e.clientY / innerHeight - .5; });
+  function frame(now) {
+    const dt = Math.min(.05, (now - (last || now)) / 1000); last = now; T += dt;
+    if (!still) paint(dt);
+    [colour, relief].forEach((cv, i) => { gl.activeTexture(gl.TEXTURE0 + i); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, cv); });
+    const d = Math.min(2, devicePixelRatio || 1), w = Math.round(view.clientWidth * d), hpx = Math.round(view.clientHeight * d);
+    if (view.width !== w || view.height !== hpx) { view.width = w; view.height = hpx; }
+    gl.viewport(0, 0, w, hpx); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+    const unit = Math.min(w * .80 / hw, hpx * .84 / hh);   // the whole canvas always fits
+    gl.uniform2f(u.fit, unit / w, unit / hpx);
+    shade.style.left = shade.style.right = `calc(50% - ${(unit * hw / d * .47).toFixed(0)}px)`;
+    ex += (mx - ex) * .05; ey += (my - ey) * .05;
+    gl.uniform1f(u.rx, -.42 + .05 * Math.sin(T * .5) + ey * .3); gl.uniform1f(u.ry, .24 * Math.sin(T * .32) + ex * .5);
+    gl.uniform3f(u.lamp, 1.7 * Math.cos(T * .55 + 2.2), 1.25 + .3 * Math.sin(T * .4), 1.15);
+    for (let i = 8; i >= 1; i--) { gl.uniform1f(u.side, -.009 * i); gl.drawElements(gl.TRIANGLES, idx.length, gl.UNSIGNED_SHORT, 0); }
+    gl.uniform1f(u.side, 0); gl.drawElements(gl.TRIANGLES, idx.length, gl.UNSIGNED_SHORT, 0);
+    if (!still) requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
+  if (still) addEventListener("resize", () => requestAnimationFrame(frame));
+}
+</script></body></html>

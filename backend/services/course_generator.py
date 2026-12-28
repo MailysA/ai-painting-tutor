@@ -9,6 +9,7 @@ Two paths share the same validation/enrichment:
 from __future__ import annotations
 
 import logging
+import re
 
 from pydantic import BaseModel, Field, ValidationError
 
@@ -27,6 +28,7 @@ from backend.services.vision_analyzer import analysis_to_prompt_json, plain_name
 log = logging.getLogger(__name__)
 
 MIN_STEPS, MAX_STEPS = 8, 12
+WAITS = ("wet", "touch_dry", "fully_dry")
 
 TECHNIQUE_BRUSHES = {
     "sketching": ["detail", "round", "filbert", "flat"],
@@ -72,6 +74,8 @@ class LLMStep(BaseModel):
     brush_id: str
     color_keys: list[str] = Field(default_factory=list)
     technique: str
+    tools: list[str] = Field(default_factory=list)
+    wait: str = "touch_dry"
     instructions: list[str] = Field(min_length=1)
     expected_result: str
     drying_advice: str
@@ -368,6 +372,43 @@ def stage_steps(analysis: ArtworkAnalysis, materials: Materials, palette: dict[s
     return steps
 
 
+# --------------------------------------------------------------------------- know-how cards
+
+MAX_CARDS = 6  # the elements that matter; more would drown the prompt
+
+
+def landscape_cards(analysis: ArtworkAnalysis, regions: list[StageRegion] | None = None) -> list[dict]:
+    """The cards of the elements found in this painting, most often mentioned first."""
+    text = " ".join([analysis.subject, analysis.composition, analysis.foreground, analysis.middle_ground, analysis.background,
+                     *analysis.main_elements, *analysis.painting_order, *analysis.important_details,
+                     *(r.label or "" for r in regions or [])]).lower()
+    found = []
+    for card in knowledge.landscape()["cards"]:
+        hits = sum(len(re.findall(rf"\b{re.escape(k.strip())}s?\b", text)) for k in card["keywords"])
+        if hits:
+            found.append((hits, card))
+    return [card for _, card in sorted(found, key=lambda f: -f[0])[:MAX_CARDS]]
+
+
+def _how_to(analysis: ArtworkAnalysis, materials: Materials, regions: list[StageRegion] | None) -> str:
+    """The know-how section of the prompt, at the learner's level and for the difficulty of the painting."""
+    base, level = knowledge.landscape(), materials.level.value
+    score = analysis.difficulty_score.score if analysis.difficulty_score else 3
+    if materials.level == PaintingLevel.beginner:
+        fit = ("This painting is hard for a beginner: merge small shapes into simple masses, keep one gesture per instruction, "
+               "and say what can be left out without harm." if score >= 4 else
+               "Keep to the simplest gesture that gives the effect. Say how to hold the tool and how much paint and water to take.")
+    else:
+        fit = ("Name the gesture, then give what makes it richer here: edges, temperature, layers." if score >= 3 else
+               "This painting is simple for this learner: use the freed time for edges, colour variations and glazes.")
+    lines = [fit, "", "Household tools:"] + [f"- {i}: {t['use']}" for i, t in base["tools"].items()]
+    lines += ["", "States of the paint:"] + [f"- {k}: {v}" for k, v in base["drying"].items()]
+    for c in landscape_cards(analysis, regions):
+        lines += ["", f"### {c['name']} (tools: {', '.join(c['tools']) or 'brushes only'}; then wait: {c['wait']})",
+                  f"Water: {c['water']}", *(f"- {g}" for g in c[level]), f"If it goes wrong: {c['rescue']}"]
+    return "\n".join(lines)
+
+
 # --------------------------------------------------------------------------- LLM path
 
 
@@ -406,6 +447,7 @@ def llm_steps(analysis: ArtworkAnalysis, materials: Materials, palette: dict[str
         .replace("{{PALETTE}}", palette_txt)
         .replace("{{BRUSHES}}", brushes_txt)
         .replace("{{ILLUSTRATIONS}}", illustrations)
+        .replace("{{HOW_TO}}", _how_to(analysis, materials, regions))
         .replace("{{STEP_COUNT_RULE}}", count_rule)
         .replace("{{LANGUAGE}}", {"en": "English", "fr": "French"}[materials.language])
     )
@@ -420,6 +462,8 @@ def llm_steps(analysis: ArtworkAnalysis, materials: Materials, palette: dict[str
             elif not MIN_STEPS <= len(course.steps) <= MAX_STEPS:
                 raise LLMError(f"Expected {MIN_STEPS}-{MAX_STEPS} steps, got {len(course.steps)}.")
             steps = [_enforce(n, s, materials, palette) for n, s in enumerate(course.steps, start=1)]
+            steps[0].tools, steps[0].wait = ([], None) if regions else (steps[0].tools, steps[0].wait)  # a pencil drawing
+            steps[-1].wait = None  # nothing comes after
             if regions:
                 for step, position in zip(steps, [-1] + [r.position for r in regions]):
                     step.stage_position = position
@@ -431,13 +475,30 @@ def llm_steps(analysis: ArtworkAnalysis, materials: Materials, palette: dict[str
     raise LLMError(f"Course generation failed: {last_err}")
 
 
+_KEY = re.compile(r"\b(c\d{1,2})\b")
+_NUMBERED = re.compile(r"^\s*(?:(?:step|étape)\s*)?\d+\s*[.):\-–—]\s*", re.I)
+
+
+def _named(text: str, palette: dict[str, MixRecipe]) -> str:
+    """Replace colour keys the model wrote in a sentence ("apply c7") by the colour's name."""
+    return _KEY.sub(lambda m: palette[m.group(1)].target_name if m.group(1) in palette else m.group(1), text)
+
+
 def _enforce(n: int, s: LLMStep, materials: Materials, palette: dict[str, MixRecipe]) -> CourseStep:
     """Guarantee business rules regardless of what the model wrote."""
+    s = s.model_copy(update={
+        "title": _NUMBERED.sub("", s.title).strip() or s.title,  # the app already shows the number
+        **{f: _named(getattr(s, f), palette) for f in ("objective", "area", "technique", "expected_result", "drying_advice")},
+        "instructions": [_named(x, palette) for x in s.instructions],
+        "common_mistakes": [_named(x, palette) for x in s.common_mistakes],
+    })
     brush_id = s.brush_id if s.brush_id in materials.brush_ids else pick_brush(technique_for(s.technique + " " + s.area), materials.brush_ids, s.area)
     return CourseStep(
         number=n, title=s.title, objective=s.objective, area=s.area,
         brush_id=brush_id, brush_name=knowledge.brush_text(brush_id, "name", materials.language),
         color_keys=[k for k in s.color_keys if k in palette],
+        tools=[x for x in dict.fromkeys(s.tools) if x in knowledge.landscape()["tools"]],
+        wait=s.wait if s.wait in WAITS else "touch_dry",
         technique=s.technique, instructions=s.instructions, expected_result=s.expected_result,
         drying_advice=s.drying_advice, common_mistakes=s.common_mistakes,
     )

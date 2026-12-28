@@ -189,6 +189,11 @@ class Service:
         except Exception as exc:  # keep serving /health so the failure is visible
             log.exception("Engine failed to load")
             self.load_error = f"{type(exc).__name__}: {exc}"
+            # Jobs accepted while loading must fail now: the app would otherwise keep polling, which
+            # keeps a GPU billed for nothing. submit() refuses new ones once load_error is set.
+            while not self.queue.empty():
+                job = self.jobs[self.queue.get()]
+                job.status, job.error = "failed", f"Model failed to load: {self.load_error}"
             return
         while True:
             job_id = self.queue.get()

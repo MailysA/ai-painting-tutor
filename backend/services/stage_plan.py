@@ -3,7 +3,7 @@
 The course steps are built from this, so that each step's instructions describe the change its
 picture actually shows (instead of a generic plan laid over unrelated pictures).
 
-Pillow only, deterministic. All positions are fractions of the canvas (0 = left/top, 1 = right/bottom).
+Pillow and NumPy only, deterministic. All positions are fractions of the canvas (0 = left/top, 1 = right/bottom).
 """
 
 from __future__ import annotations
@@ -11,7 +11,8 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from PIL import Image, ImageChops, ImageFilter, ImageOps
+import numpy as np
+from PIL import Image, ImageChops, ImageFilter
 
 WORK_W = 256  # analysis resolution (width)
 DIFF_THRESHOLD = 28  # 0-255, per channel, after a light blur
@@ -138,14 +139,81 @@ def stage_regions(images: list[Path], masks: list[Path | None] | None = None,
     return regions
 
 
+SKETCH_SIDE = 480  # resolution (longest side) at which the contours are looked for
+SKETCH_MIN_LINE = 0.09  # a line shorter than this share of the longest side is a brush stroke, not a shape
+
+
+def _blur(a: np.ndarray, sigma: float) -> np.ndarray:
+    r = int(3 * sigma + 0.5)
+    k = np.exp(-np.arange(-r, r + 1) ** 2 / (2 * sigma**2))
+    k /= k.sum()
+    for _ in range(2):  # rows, then columns
+        p = np.pad(a, ((r, r), (0, 0)), "edge")
+        a = sum(k[i] * p[i:i + a.shape[0]] for i in range(2 * r + 1)).T
+    return a
+
+
+def _contours(img: Image.Image) -> np.ndarray:
+    """The long, clear contours of a small picture (values 0-1): what a painter would place first."""
+    for _ in range(3):  # wipes out brush strokes, keeps the outline of the shapes
+        img = img.filter(ImageFilter.MedianFilter(7))
+    lab = np.asarray(img.convert("LAB"), np.float32).copy()
+    lab[..., 0] /= 2.55
+    lab[..., 1:] = (lab[..., 1:] + 128) % 256 - 128
+    h, w = lab.shape[:2]
+    force, dx, dy = np.zeros((h, w)), np.zeros((h, w)), np.zeros((h, w))
+    for c in range(3):  # at each point, the channel that changes most
+        gy, gx = np.gradient(_blur(lab[..., c], 2.2))
+        g = np.hypot(gx, gy)
+        dx, dy, force = np.where(g > force, gx, dx), np.where(g > force, gy, dy), np.maximum(g, force)
+    dx, dy = dx / (force + 1e-6), dy / (force + 1e-6)
+
+    yy, xx = np.mgrid[0:h, 0:w]
+
+    def beside(sign: int) -> np.ndarray:
+        y, x = np.clip(yy + sign * dy, 0, h - 1.001), np.clip(xx + sign * dx, 0, w - 1.001)
+        i, j = y.astype(int), x.astype(int)
+        a, b = y - i, x - j
+        return (force[i, j] * (1 - a) + force[i + 1, j] * a) * (1 - b) + (force[i, j + 1] * (1 - a) + force[i + 1, j + 1] * a) * b
+
+    ridge = (force >= beside(1)) & (force >= beside(-1)) & (force > 0.3)
+    ridge[:4] = ridge[-4:] = ridge[:, :4] = ridge[:, -4:] = False
+    rim = round(0.05 * max(h, w))  # a frame or the edge of a photographed canvas is not part of the drawing
+    ridge &= ~((np.minimum(xx, w - 1 - xx) < rim) & (abs(dx) > 0.85) | (np.minimum(yy, h - 1 - yy) < rim) & (abs(dy) > 0.85))
+
+    lines = np.zeros((h, w))
+    if not ridge.any():
+        return lines
+    strong, weak = np.quantile(force[ridge], (0.82, 0.6))
+    left = ridge & (force >= weak)
+    for start in zip(*np.nonzero(left & (force >= strong)), strict=True):  # follow each line from its clear parts
+        if not left[start]:
+            continue
+        left[start], line, todo = False, [], [start]
+        while todo:
+            y, x = todo.pop()
+            line.append((y, x))
+            y0, x0 = max(0, y - 1), max(0, x - 1)
+            for i, j in np.argwhere(left[y0:y + 2, x0:x + 2]):
+                left[y0 + i, x0 + j] = False
+                todo.append((y0 + i, x0 + j))
+        pts = np.array(line)
+        if np.hypot(*np.ptp(pts, axis=0)) >= SKETCH_MIN_LINE * max(h, w):
+            ys, xs = pts.T
+            lines[ys, xs] = np.clip(0.55 + 0.22 * force[ys, xs] / strong, 0, 1)
+    return lines
+
+
 def sketch_image(reference: Path, size: tuple[int, int], dst: Path) -> Path:
-    """A light pencil-like drawing of the main contours, for the composition step."""
-    img = Image.open(reference).convert("L").resize(size, Image.Resampling.LANCZOS)
-    edges = img.filter(ImageFilter.GaussianBlur(1.2)).filter(ImageFilter.FIND_EDGES)
-    edges = ImageOps.autocontrast(edges, cutoff=2).point(lambda v: 0 if v < 40 else v)
-    sketch = ImageOps.invert(edges).point(lambda v: 255 - int((255 - v) * 0.55))  # light grey lines
-    paper = Image.new("RGB", size, (250, 248, 243))
-    paper.paste((90, 86, 80), mask=ImageOps.invert(sketch))
+    """A pencil drawing of the main shapes only, for the composition step: lines a learner can really copy."""
+    scale = SKETCH_SIDE / max(size)
+    small = (max(16, round(size[0] * scale)), max(16, round(size[1] * scale)))
+    lines = _blur(_contours(Image.open(reference).convert("RGB").resize(small, Image.Resampling.LANCZOS)), 1.0) * 2.6
+    drawn = Image.fromarray((np.clip(lines, 0, 1) * 255).astype(np.uint8)).resize(size, Image.Resampling.BICUBIC)
+    pencil = np.clip((np.asarray(drawn, np.float32) / 255 - 0.28) * 2.2, 0, 1)
+    grain = Image.fromarray(np.random.default_rng(1).integers(0, 256, size[::-1], np.uint8)).filter(ImageFilter.GaussianBlur(0.7))
+    pencil = (pencil * np.clip(0.62 + (np.asarray(grain, np.float32) - 128) / 110, 0.35, 0.95))[..., None]
+    paper = np.array([250, 249, 244]) * (1 - pencil) + np.array([70, 66, 64]) * pencil
     dst.parent.mkdir(parents=True, exist_ok=True)
-    paper.save(dst)
+    Image.fromarray(paper.astype(np.uint8)).save(dst)
     return dst

@@ -45,12 +45,21 @@ class CourseStep(BaseModel):
     area: str
     brush_id: str
     brush_name: str
+    tools: list[str] = Field(default_factory=list, description="Household tools of the step (sponge, paper towel...)")
+    wait: Literal["wet", "touch_dry", "fully_dry"] | None = Field(
+        None, description="State of the paint to reach before the next step")
     color_keys: list[str] = Field(default_factory=list, description="Keys into Course.palette_mixes")
     technique: str
     instructions: list[str]
     expected_result: str
     drying_advice: str
     common_mistakes: list[str]
+
+
+class TechniquePreview(BaseModel):
+    id: str
+    name: str
+    tip: str
 
 
 class CourseStatus(str, Enum):
@@ -60,12 +69,35 @@ class CourseStatus(str, Enum):
     failed = "failed"
 
 
+class Published(BaseModel):
+    """Card of a tutorial in the gallery."""
+
+    title: str = Field(min_length=1, max_length=120)
+    artist: str = Field("", max_length=120)
+    date: str = Field("", max_length=60)
+    kind: str = ""
+    credit: str = ""
+    url: str = ""
+    free: bool = True
+    at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+
+
+class PublishRequest(BaseModel):
+    title: str = Field(min_length=1, max_length=120)
+    free: bool = True
+    artist: str = Field("", max_length=120, description="Ignored for a painting of the bank")
+    rights_confirmed: bool = Field(False, description="Required for a picture that is not from the bank")
+
+
 class Course(BaseModel):
     id: str
+    owner: str | None = Field(None, description="Account id (public mode)")
     artwork_id: str
     materials: Materials
     status: CourseStatus = CourseStatus.pending
     status_message: str = ""
+    phase: int = Field(0, ge=0, le=4, description="Running job: 1 study, 2 colour mixes, 3 pictures, 4 writing")
+    techniques_preview: list[TechniquePreview] = Field(default_factory=list, description="Shown while waiting")
     created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
     analysis: ArtworkAnalysis | None = None
     palette_mixes: dict[str, MixRecipe] = Field(default_factory=dict)
@@ -73,15 +105,22 @@ class Course(BaseModel):
     generated_by: dict[str, str] = Field(
         default_factory=dict,
         description="Which models wrote this course (llm, reconstruction, num_stages), to compare them")
+    published: Published | None = Field(None, description="Set while the tutorial is in the gallery")
+    reuse_pictures: bool = Field(True, description="Take the steps' pictures of an earlier tutorial of the same artwork")
     reconstruction_disclaimer: str = (
         "The intermediate images show a plausible way to build up this painting. "
         "They are a reconstruction, not the original artist's actual process."
     )
 
+    @property
+    def title(self) -> str:
+        return self.published.title if self.published else self.analysis.subject if self.analysis else ""
+
 
 class CreateCourseRequest(BaseModel):
     artwork_id: str
     materials: Materials
+    reuse_pictures: bool = True
 
 
 class Progress(BaseModel):

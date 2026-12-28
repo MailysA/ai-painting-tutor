@@ -87,3 +87,14 @@ def test_pick_brush_respects_ownership():
     assert course_generator.pick_brush("texture_tapping", ["fan", "flat"]) == "fan"
     assert course_generator.pick_brush("texture_tapping", ["detail"]) == "detail"
     assert course_generator.pick_brush("highlights", ["flat", "detail"]) == "detail"
+
+
+def test_llm_text_uses_colour_names_and_unnumbered_titles(painting):
+    analysis, m, palette = _setup(painting, brush_ids=["flat"])
+    key, name = next(iter(palette)), next(iter(palette.values())).target_name
+    steps = [_llm_step(title=f"{i + 1}. Sky", instructions=[f"Apply {key} in long strokes.", "Keep c99 as is."])
+             for i in range(9)]
+    out, _ = course_generator.generate_steps(analysis, m, palette, 6, FakeLLM([{"steps": steps}]))
+    assert out[0].title == "Sky"
+    assert out[0].instructions[0] == f"Apply {name} in long strokes."
+    assert out[0].instructions[1] == "Keep c99 as is."  # unknown keys are left untouched

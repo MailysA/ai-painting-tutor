@@ -54,6 +54,13 @@ finish.
 6. **Stop the Pod when you're not using it.** The volume keeps everything, and only its storage
    is billed while the Pod is stopped.
 
+## Modal instead of a Pod
+
+`modal_app.py` serves the same API on [Modal](https://modal.com), with an A100 40 GB billed per second and stopped
+when idle. The commands are at the top of the file. Locally, in `.env`: `INVERSE_PAINTING_PROVIDER=runpod` (same
+HTTP contract), `INVERSE_PAINTING_URL=<URL printed by modal deploy>`, `INVERSE_PAINTING_REQUEST_TIMEOUT_S=140`.
+Set a spending limit in the Modal workspace settings first. Checked on a real A100 on 2026-12-28: the model loads in about 85 s; a full tutorial (landscape, 11 steps) took 187 s, start included.
+
 ## Local test (no GPU)
 
 ```bash

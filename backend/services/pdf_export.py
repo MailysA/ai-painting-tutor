@@ -2,7 +2,7 @@
 
 Layout:
 1. Cover: the original painting, the user's paints and brushes, the colours of the painting.
-2. Colour mixes: one line per colour (swatch, paints and proportions, how to adjust).
+2. Colour mixes: one line per colour (swatch, the mix drawn as a sum of paint dots, how to adjust).
 3. Steps: one line per step (illustration, area and tools, mixes, instructions, a box to tick).
 
 All texts come from the saved course, so the PDF is in the course's language.
@@ -35,6 +35,7 @@ CONTENT_W = PAGE_W - 2 * MARGIN
 BODY_BOTTOM = PAGE_H - 14.0  # leaves room for the footer
 PAD = 2.0
 PT = 0.3528  # mm per point
+MAX_DOTS = 6  # a paint with more parts is drawn as one dot with "×N"
 
 # (regular, bold, italic). The first one found is used; otherwise the PDF core font is used and
 # characters outside Latin-1 are replaced.
@@ -103,6 +104,60 @@ class CoursePDF(FPDF):
         self.set_line_width(0.25)
         self.ellipse(x, y, d, d, "FD")
 
+    def equation(self, x: float, y: float, w: float, mx: "MixRecipe", s: float = 1.0, draw: bool = True,
+                 names: bool = True) -> float:
+        """A mix drawn as a sum: one dot per part of each paint (a big dot with "×N" when there are
+        many), "+" between paints, "=" and the target colour. Short paint names under the dots,
+        so the right tube is used. Wraps onto several lines; returns the height."""
+        d = 3.6 * s  # dot diameter
+        gap = 0.9 * s
+        name_size = 5.6 * s
+        sign_w = 4.2 * s
+        groups: list[tuple[float, list[str], str, int]] = []  # (width, dot colours, name, parts)
+        self.font(name_size)
+        for c in mx.components:
+            n_dots = c.parts if c.parts <= MAX_DOTS else 1
+            dots_w = n_dots * d + (n_dots - 1) * gap + (self.get_string_width(f"×{c.parts}") + 1 if c.parts > MAX_DOTS else 0)
+            name_w = min(22 * s, self.get_string_width(self.clean(c.name)) + 1) if names else 0
+            groups.append((max(dots_w, name_w), [c.display_hex] * n_dots, c.name, c.parts))
+        target_d = d * 1.7
+        row_h = target_d + (name_size * PT * 2.7 if names else 0) + 1
+        cx, cy = x, y
+        items: list[tuple[str, object]] = []
+        for i, g in enumerate(groups):
+            items.append(("group", g))
+            items.append(("sign", "+" if i < len(groups) - 1 else "="))
+        items.append(("target", None))
+        for kind, item in items:
+            iw = item[0] if kind == "group" else sign_w if kind == "sign" else target_d
+            if cx + iw > x + w and cx > x:
+                cx, cy = x, cy + row_h
+            mid = cy + target_d / 2
+            if kind == "group":
+                gw, colours, name, parts = item
+                dx = cx
+                for hex_ in colours:
+                    if draw:
+                        self.swatch(dx, mid - d / 2, d, hex_)
+                    dx += d + gap
+                if parts > MAX_DOTS and draw:
+                    self.font(7.5 * s, "B")
+                    self.set_xy(dx - gap + 0.4, mid - 2 * s)
+                    self.cell(10, 4 * s, f"×{parts}")
+                if names and draw:
+                    self.block(cx - 0.5, mid + d / 2 + 0.6, gw + 1, name, name_size, "", MUTED, align="L")
+            elif kind == "sign":
+                if draw:
+                    self.font(10 * s, "B", OLIVE)
+                    self.set_xy(cx, mid - 2.4 * s)
+                    self.cell(sign_w, 4.8 * s, item, align="C")
+            elif draw:
+                self.swatch(cx, cy, target_d, mx.target_hex)
+            cx += iw + 1.2 * s
+        if not mx.components:
+            return self.block(x, y, w, mx.proportions, 7.5 * s, "I", MUTED, draw=draw)
+        return cy - y + row_h
+
     def footer(self) -> None:
         self.font(7, "", MUTED)
         self.set_xy(MARGIN, PAGE_H - 9)
@@ -148,7 +203,7 @@ def _cover(pdf: CoursePDF, course: Course) -> None:
     pdf.add_page()
     y = MARGIN + 2
     y += pdf.block(MARGIN, y, CONTENT_W, tr("pdf_eyebrow", lang), 8, "B", OLIVE) + 1.5
-    y += pdf.block(MARGIN, y, CONTENT_W, course.analysis.subject if course.analysis else "", 20, "B") + 1.5
+    y += pdf.block(MARGIN, y, CONTENT_W, course.title, 20, "B") + 1.5
     date = course.created_at.strftime("%d/%m/%Y" if lang == "fr" else "%d %b %Y")
     meta = tr("pdf_meta", lang, level=tr(m.level.value, lang), w=f"{m.canvas_width_cm:g}",
               h=f"{m.canvas_height_cm:g}", n=len(course.steps), date=date)
@@ -256,21 +311,8 @@ def _mix_row(pdf: CoursePDF, lang: str):
                         OLIVE if mx.confidence == "high" else MUTED, draw=draw) + 0.5
         h1 = max(h1, d)
 
-        # Paints: inline chips, then proportions and specific notes.
-        cy, cx = y, x2 + PAD
-        chip_h = 5.2 * s
-        pdf.font(8 * s)
-        for c in mx.components:
-            label = pdf.clean(f"{c.name} × {c.parts}")
-            cw = 4 * s + 1.5 + pdf.get_string_width(label) + 4
-            if cx + cw > x2 + w2 - PAD and cx > x2 + PAD:
-                cx, cy = x2 + PAD, cy + chip_h
-            if draw:
-                pdf.swatch(cx, cy + 0.4, 4 * s, c.display_hex)
-                pdf.block(cx + 4 * s + 1.5, cy + 0.5, cw, label, 8 * s, draw=True)
-            cx += cw
-        h2 = (cy - y) + (chip_h if mx.components else 0) + 1
-        h2 += pdf.block(x2 + PAD, y + h2, w2 - 2 * PAD, mx.proportions, 8.5 * s, "B", draw=draw) + 1
+        # Paints: drawn as a sum of dots (one dot per part), then the specific notes.
+        h2 = pdf.equation(x2 + PAD, y, w2 - 2 * PAD, mx, s, draw=draw) + 1
         notes = [n for n in mx.notes if n != tr("test_swatch", lang)]
         for n in notes:
             h2 += pdf.block(x2 + PAD, y + h2, w2 - 2 * PAD, "– " + n, 7.3 * s, "I", MUTED, draw=draw) + 0.5
@@ -320,11 +362,12 @@ def _step_row(pdf: CoursePDF, course: Course, lang: str):
         hb = ih + 1.5
         hb += pdf.block(xb + PAD, y + hb, wb - 2 * PAD, f"{tr('lbl_expected', lang)}{colon}{step.expected_result}",
                         7.3 * s, "I", MUTED, draw=draw) + 1.5
-        hb += labelled(xb + PAD, y + hb, wb - 2 * PAD, "lbl_drying", step.drying_advice, draw, s * 0.94)
+        hb += labelled(xb + PAD, y + hb, wb - 2 * PAD, "lbl_drying", " ".join(filter(None, [step.wait and tr(f"wait_{step.wait}", lang), step.drying_advice])), draw, s * 0.94)
 
         # C. Goal, area, brush, technique.
         hc = 0.0
-        for key, text in (("lbl_goal", step.objective), ("lbl_area", step.area), ("lbl_brush", step.brush_name),
+        for key, text in (("lbl_goal", step.objective), ("lbl_area", step.area), ("lbl_brush", ", ".join([tr("pencil", lang) if step.stage_position == -1 else step.brush_name,
+                                                                                                    *(knowledge.tool_name(x, lang).lower() for x in step.tools)])),
                           ("lbl_technique", step.technique)):
             hc += labelled(xc + PAD, y + hc, wc - 2 * PAD, key, text, draw, s)
 
@@ -334,13 +377,8 @@ def _step_row(pdf: CoursePDF, course: Course, lang: str):
             mx = course.palette_mixes.get(k)
             if not mx:
                 continue
-            d = 5.5 * s
-            if draw:
-                pdf.swatch(xd + PAD, y + hd, d, mx.target_hex)
-            nh = pdf.block(xd + PAD + d + 2, y + hd + 0.4, wd - d - 2 - 2 * PAD, mx.target_name.capitalize(),
-                           8.3 * s, "B", draw=draw)
-            hd += max(d, nh) + 0.8
-            hd += pdf.block(xd + PAD, y + hd, wd - 2 * PAD, mx.proportions, 7.3 * s, draw=draw) + 2.2
+            hd += pdf.block(xd + PAD, y + hd, wd - 2 * PAD, mx.target_name.capitalize(), 8.3 * s, "B", draw=draw) + 0.8
+            hd += pdf.equation(xd + PAD, y + hd, wd - 2 * PAD, mx, s * 0.85, draw=draw) + 2.2
 
         # E. Instructions, then mistakes to avoid.
         he = 0.0
@@ -362,7 +400,7 @@ def _step_row(pdf: CoursePDF, course: Course, lang: str):
 
 def course_pdf(course: Course) -> bytes:
     lang = course.materials.language
-    subject = course.analysis.subject if course.analysis else ""
+    subject = course.title
     pdf = CoursePDF(subject or tr("pdf_eyebrow", lang).capitalize(), lang)
     _cover(pdf, course)
     if course.palette_mixes:

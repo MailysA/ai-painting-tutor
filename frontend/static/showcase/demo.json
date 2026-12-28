@@ -1,0 +1,419 @@
+{
+ "title": {
+  "fr": "Chênes d'automne",
+  "en": "Autumn Oaks"
+ },
+ "credit": "George Inness, 1878",
+ "ratio": 1.5,
+ "original": "00.jpg",
+ "steps": [
+  {
+   "image": "01.jpg",
+   "title": {
+    "fr": "Placer la composition",
+    "en": "Place the composition"
+   },
+   "text": {
+    "fr": "Tracez l’horizon à environ 13 cm du haut.",
+    "en": "Draw the horizon about 13 cm from the top."
+   },
+   "brush": "pencil",
+   "mixes": []
+  },
+  {
+   "image": "02.jpg",
+   "title": {
+    "fr": "Couvrir le haut du ciel",
+    "en": "Cover the top of the sky"
+   },
+   "text": {
+    "fr": "Étirez le beige ivoire et le gris olive doux sur les neuf centimètres supérieurs.",
+    "en": "Stretch the ivory beige and the soft olive grey over the top nine centimetres."
+   },
+   "brush": "flat",
+   "mixes": [
+    {
+     "name": {
+      "fr": "gris olive doux",
+      "en": "soft olive grey"
+     },
+     "hex": "#A5A287",
+     "parts": [
+      [
+       "titanium_white",
+       "#FAFAF7",
+       60
+      ],
+      [
+       "primary_yellow",
+       "#F4D21F",
+       5
+      ],
+      [
+       "primary_red",
+       "#D7262B",
+       3
+      ],
+      [
+       "primary_blue",
+       "#1E5BA8",
+       1
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "image": "03.jpg",
+   "title": {
+    "fr": "Étendre les nuages",
+    "en": "Extend the clouds"
+   },
+   "text": {
+    "fr": "Prolongez le gris olive doux et le kaki grisé vers le milieu du ciel.",
+    "en": "Carry the soft olive grey and the greyed khaki down to the middle of the sky."
+   },
+   "brush": "flat",
+   "mixes": [
+    {
+     "name": {
+      "fr": "gris olive doux",
+      "en": "soft olive grey"
+     },
+     "hex": "#A5A287",
+     "parts": [
+      [
+       "titanium_white",
+       "#FAFAF7",
+       60
+      ],
+      [
+       "primary_yellow",
+       "#F4D21F",
+       5
+      ],
+      [
+       "primary_red",
+       "#D7262B",
+       3
+      ],
+      [
+       "primary_blue",
+       "#1E5BA8",
+       1
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "image": "04.jpg",
+   "title": {
+    "fr": "Suggérer l’horizon lointain",
+    "en": "Suggest the distant horizon"
+   },
+   "text": {
+    "fr": "Tirez une bande basse et floue de kaki grisé sous le ciel.",
+    "en": "Pull a low, blurred band of greyed khaki under the sky."
+   },
+   "brush": "flat",
+   "mixes": [
+    {
+     "name": {
+      "fr": "kaki grisé",
+      "en": "greyed khaki"
+     },
+     "hex": "#857B56",
+     "parts": [
+      [
+       "titanium_white",
+       "#FAFAF7",
+       25
+      ],
+      [
+       "primary_yellow",
+       "#F4D21F",
+       9
+      ],
+      [
+       "primary_red",
+       "#D7262B",
+       4
+      ],
+      [
+       "primary_blue",
+       "#1E5BA8",
+       1
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "image": "05.jpg",
+   "title": {
+    "fr": "Texturer les nuages",
+    "en": "Texture the clouds"
+   },
+   "text": {
+    "fr": "Tapotez le beige ivoire sur quelques sommets de nuages.",
+    "en": "Dab the ivory beige on a few cloud tops."
+   },
+   "brush": "round",
+   "mixes": [
+    {
+     "name": {
+      "fr": "beige ivoire",
+      "en": "ivory beige"
+     },
+     "hex": "#D2CDAC",
+     "parts": [
+      [
+       "titanium_white",
+       "#FAFAF7",
+       80
+      ],
+      [
+       "primary_yellow",
+       "#F4D21F",
+       3
+      ],
+      [
+       "primary_red",
+       "#D7262B",
+       1
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "image": "06.jpg",
+   "title": {
+    "fr": "Bloquer les prés",
+    "en": "Block in the meadows"
+   },
+   "text": {
+    "fr": "Couvrez les prés avec le kaki grisé en laissant des formes vallonnées.",
+    "en": "Cover the meadows with the greyed khaki, leaving rolling shapes."
+   },
+   "brush": "flat",
+   "mixes": [
+    {
+     "name": {
+      "fr": "kaki grisé",
+      "en": "greyed khaki"
+     },
+     "hex": "#857B56",
+     "parts": [
+      [
+       "titanium_white",
+       "#FAFAF7",
+       25
+      ],
+      [
+       "primary_yellow",
+       "#F4D21F",
+       9
+      ],
+      [
+       "primary_red",
+       "#D7262B",
+       4
+      ],
+      [
+       "primary_blue",
+       "#1E5BA8",
+       1
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "image": "07.jpg",
+   "title": {
+    "fr": "Former le bosquet",
+    "en": "Shape the grove"
+   },
+   "text": {
+    "fr": "Bloquez les arbres en masses serrées avec le brun olive.",
+    "en": "Block in the trees as tight masses with the olive brown."
+   },
+   "brush": "flat",
+   "mixes": [
+    {
+     "name": {
+      "fr": "brun olive",
+      "en": "olive brown"
+     },
+     "hex": "#5E451F",
+     "parts": [
+      [
+       "primary_yellow",
+       "#F4D21F",
+       20
+      ],
+      [
+       "primary_red",
+       "#D7262B",
+       6
+      ],
+      [
+       "titanium_white",
+       "#FAFAF7",
+       3
+      ],
+      [
+       "primary_blue",
+       "#1E5BA8",
+       1
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "image": "08.jpg",
+   "title": {
+    "fr": "Assombrir le premier plan",
+    "en": "Darken the foreground"
+   },
+   "text": {
+    "fr": "Étendez le brun presque noir le long du bord inférieur.",
+    "en": "Spread the near-black brown along the bottom edge."
+   },
+   "brush": "flat",
+   "mixes": [
+    {
+     "name": {
+      "fr": "brun presque noir",
+      "en": "near-black brown"
+     },
+     "hex": "#221714",
+     "parts": [
+      [
+       "black",
+       "#1B1B1B",
+       3
+      ],
+      [
+       "primary_red",
+       "#D7262B",
+       1
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "image": "09.jpg",
+   "title": {
+    "fr": "Placer les vaches",
+    "en": "Place the cows"
+   },
+   "text": {
+    "fr": "Posez de petites silhouettes avec le brun foncé dans les prés de gauche.",
+    "en": "Put small silhouettes in the left meadows with the dark brown."
+   },
+   "brush": "round",
+   "mixes": [
+    {
+     "name": {
+      "fr": "brun foncé",
+      "en": "dark brown"
+     },
+     "hex": "#4C3219",
+     "parts": [
+      [
+       "primary_yellow",
+       "#F4D21F",
+       12
+      ],
+      [
+       "primary_red",
+       "#D7262B",
+       7
+      ],
+      [
+       "primary_blue",
+       "#1E5BA8",
+       1
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "image": "10.jpg",
+   "title": {
+    "fr": "Détailler les arbres",
+    "en": "Detail the trees"
+   },
+   "text": {
+    "fr": "Tracez quelques troncs fins avec le brun foncé dans le bosquet.",
+    "en": "Draw a few thin trunks in the grove with the dark brown."
+   },
+   "brush": "detail",
+   "mixes": [
+    {
+     "name": {
+      "fr": "brun foncé",
+      "en": "dark brown"
+     },
+     "hex": "#4C3219",
+     "parts": [
+      [
+       "primary_yellow",
+       "#F4D21F",
+       12
+      ],
+      [
+       "primary_red",
+       "#D7262B",
+       7
+      ],
+      [
+       "primary_blue",
+       "#1E5BA8",
+       1
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "image": "11.jpg",
+   "title": {
+    "fr": "Finir l’animal sombre",
+    "en": "Finish the dark animal"
+   },
+   "text": {
+    "fr": "Affinez la silhouette sombre près du centre droit avec le brun presque noir.",
+    "en": "Refine the dark silhouette near the centre right with the near-black brown."
+   },
+   "brush": "detail",
+   "mixes": [
+    {
+     "name": {
+      "fr": "brun presque noir",
+      "en": "near-black brown"
+     },
+     "hex": "#221714",
+     "parts": [
+      [
+       "black",
+       "#1B1B1B",
+       3
+      ],
+      [
+       "primary_red",
+       "#D7262B",
+       1
+      ]
+     ]
+    }
+   ]
+  }
+ ]
+}
