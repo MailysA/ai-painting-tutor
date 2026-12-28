@@ -59,6 +59,12 @@ They are a plausible reconstruction, not the artist's real process: never presen
 - Be brief: the reader is self-taught and paints while reading. Title: at most 6 words. Technique: a
   name of at most 4 words. Objective, area, expected result, drying advice and each mistake: one
   sentence of at most 15 words. Each instruction: one action, at most 28 words.
+- `new_on_picture` comes first and is not shown to the learner: compare the step's picture with the one
+  before and list each object that was not there (trees on the left, haystack, boat...), however small, then what
+  was repainted. The title, area and instructions must cover every object of that list, and no other object.
+- `substeps`: some steps list 2 or 3 pictures under them. Give one caption per picture, in the same order,
+  saying what has just been painted on it and where ("Top of the sky, in dark blue"): at most 10 words, no
+  brush, no advice. The instructions follow the same order. Use [] for a step without such pictures.
 - Each step: 3–5 instructions, 2 common mistakes, practical acrylic drying advice.
 
 Reply with ONLY a JSON object:
@@ -66,6 +72,7 @@ Reply with ONLY a JSON object:
 {
   "steps": [
     {
+      "new_on_picture": str,
       "title": str,
       "objective": str,
       "area": str,
@@ -77,7 +84,8 @@ Reply with ONLY a JSON object:
       "instructions": [str],
       "expected_result": str,
       "drying_advice": str,
-      "common_mistakes": [str]
+      "common_mistakes": [str],
+      "substeps": [str]
     }
   ]
 }

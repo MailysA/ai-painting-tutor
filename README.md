@@ -68,8 +68,10 @@ prompts/                       analysis and course prompts
   write exactly one step per picture. Steps record the picture they describe (`stage_position`), so
   text and image always match, and the pictures never go backwards.
 - **The number of steps follows the painting**, from 8 to 15 (`difficulty.step_count`): its details, its colours
-  and the AI's judgement. The model paints up to 50 pictures or more; `stage_plan.choose_pictures` joins those that
-  change the canvas least, so each step shows a clear change. All of them stay in `stages/all/`.
+  and the AI's judgement. The model paints up to 50 pictures or more; stray marks are cleaned, pictures that go
+  backwards are left out, and `stage_plan.choose_pictures` joins those that change the canvas least. A step made of
+  several pictures shows 2 or 3 of them ("Bit by bit"). The AI writes the text from a sheet of all these pictures.
+  Every picture stays in `stages/all/`: writing the tutorial again needs no GPU.
 - **The canvas size is not asked.** Its long side is fixed at 40 cm and the short side follows the
   painting's proportions (a 3:4 portrait gives 30 × 40 cm). The canvas always has the painting's shape,
   so positions in cm never stretch the drawing. The first step names the canvas to use and gives the

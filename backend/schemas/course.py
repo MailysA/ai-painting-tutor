@@ -32,6 +32,13 @@ class MixRecipe(BaseModel):
     notes: list[str] = Field(default_factory=list)
 
 
+class SubStep(BaseModel):
+    """One picture between the previous step and this one; the last is the step's own picture."""
+
+    image: str = Field(description="Relative path under the course dir")
+    text: str
+
+
 class CourseStep(BaseModel):
     number: int
     title: str
@@ -41,6 +48,7 @@ class CourseStep(BaseModel):
     stage_prompt: str | None = Field(None, description="The reconstruction model's own label for the region")
     stage_position: int | None = Field(
         None, description="Index of the reconstructed stage this step was written from (-1: composition sketch)")
+    substeps: list[SubStep] = Field(default_factory=list, description="The step, picture by picture (none or 2-3)")
     objective: str
     area: str
     brush_id: str

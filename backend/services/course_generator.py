@@ -15,7 +15,7 @@ from pydantic import BaseModel, Field, ValidationError
 
 from backend.config import get_settings
 from backend.schemas.artwork import ArtworkAnalysis
-from backend.schemas.course import CourseStep, MixRecipe
+from backend.schemas.course import CourseStep, MixRecipe, SubStep
 from backend.schemas.materials import Materials, PaintingLevel
 from backend.services import knowledge
 from backend.services import color_engine
@@ -80,6 +80,7 @@ class LLMStep(BaseModel):
     expected_result: str
     drying_advice: str
     common_mistakes: list[str] = Field(default_factory=list)
+    substeps: list[str] = Field(default_factory=list)
 
 
 class LLMCourse(BaseModel):
@@ -287,6 +288,13 @@ def _where(region: StageRegion, materials: Materials) -> str:
     return tr("ss_where_part", lang, x0=round(x0 * w), x1=round(x1 * w), **common)
 
 
+def _substeps(region: StageRegion, captions: list[str], lang: str) -> list[SubStep]:
+    """The step picture by picture. Without one caption per picture, each says where the change is."""
+    if len(captions) != len(region.parts) or not all(c.strip() for c in captions):
+        captions = [_zone(p, lang) for p in region.parts]
+    return [SubStep(image=f"stages/{p.image.name}", text=c.strip()) for p, c in zip(region.parts, captions, strict=True)]
+
+
 def _region_technique(key: str, pass_n: int, region: StageRegion) -> str:
     if pass_n == 1:
         if key in SMOOTH_LABELS:
@@ -349,6 +357,7 @@ def stage_steps(analysis: ArtworkAnalysis, materials: Materials, palette: dict[s
         # The area is already the first extra line: keep it in "area" only.
         step.instructions = [i for i in step.instructions if i != step.area]
         step.stage_position = region.position
+        step.substeps = _substeps(region, [], lang)
         steps.append(step)
 
     # Too few pictures (the model stopped early): finish with closing steps on the last picture,
@@ -419,10 +428,18 @@ def _illustrations(materials: Materials, regions: list[StageRegion] | None, num_
                 f"Write {MIN_STEPS}–{MAX_STEPS} steps.")
     en = materials.model_copy(update={"language": "en"})
     lines = ["Each step is shown next to ONE picture. Step 1 is the composition sketch. Each following "
-             "step shows the canvas after this change (measured on the pictures):"]
+             "step shows the canvas after this change (measured on the pictures):",
+             "The attached sheet shows the REFERENCE, then the canvas after each step (STEP 4.1, 4.2: the pictures "
+             "inside step 4). Look at each picture and the one before it, and write the step about what really appears "
+             "or changes between them. The labels below come from a small model and are often wrong: trust the pictures. "
+             "Never ask for an element that is not on the step's picture yet, nor present as new one that was already "
+             "there. Late steps often only refine: say what gets sharper, lighter or richer, and where."]
     for i, r in enumerate(regions, start=2):
         label = f"the model labelled it \"{r.label}\"; " if r.label else ""
         lines.append(f"- Step {i}: {label}{_where(r, en)} Colours of the change: {', '.join(r.colors) or 'n/a'}.")
+        for k, p in enumerate(r.parts, start=1):
+            seen = f"labelled \"{p.label}\"; " if p.label else ""
+            lines.append(f"    - picture {k} of {len(r.parts)}: {seen}{_where(p, en)} Colours: {', '.join(p.colors) or 'n/a'}.")
     return "\n".join(lines), (f"Write EXACTLY {len(regions) + 1} steps, in this order: step 1 = composition sketch, "
                               "then one step per picture above, describing ONLY the change that picture shows.")
 
@@ -467,6 +484,8 @@ def llm_steps(analysis: ArtworkAnalysis, materials: Materials, palette: dict[str
             if regions:
                 for step, position in zip(steps, [-1] + [r.position for r in regions]):
                     step.stage_position = position
+                for step, reply, region in zip(steps[1:], course.steps[1:], regions, strict=True):
+                    step.substeps = _substeps(region, [_named(x, palette) for x in reply.substeps], materials.language)
             return steps
         except (LLMError, ValidationError) as exc:
             last_err = exc
@@ -484,6 +503,17 @@ def _named(text: str, palette: dict[str, MixRecipe]) -> str:
     return _KEY.sub(lambda m: palette[m.group(1)].target_name if m.group(1) in palette else m.group(1), text)
 
 
+def _colours_named(texts: list[str], palette: dict[str, MixRecipe]) -> list[str]:
+    """Keys of the colours a step names: each needs its recipe beside it."""
+    text, keys = " ".join(texts).lower(), []
+    for key, m in sorted(palette.items(), key=lambda i: -len(i[1].target_name)):  # "dark olive green" before "olive green"
+        pattern = rf"\b{re.escape(m.target_name.lower())}\b"
+        if re.search(pattern, text):
+            keys.append(key)
+            text = re.sub(pattern, " ", text)
+    return sorted(keys, key=list(palette).index)
+
+
 def _enforce(n: int, s: LLMStep, materials: Materials, palette: dict[str, MixRecipe]) -> CourseStep:
     """Guarantee business rules regardless of what the model wrote."""
     s = s.model_copy(update={
@@ -496,7 +526,7 @@ def _enforce(n: int, s: LLMStep, materials: Materials, palette: dict[str, MixRec
     return CourseStep(
         number=n, title=s.title, objective=s.objective, area=s.area,
         brush_id=brush_id, brush_name=knowledge.brush_text(brush_id, "name", materials.language),
-        color_keys=[k for k in s.color_keys if k in palette],
+        color_keys=list(dict.fromkeys([k for k in s.color_keys if k in palette] + _colours_named(s.instructions, palette))),
         tools=[x for x in dict.fromkeys(s.tools) if x in knowledge.landscape()["tools"]],
         wait=s.wait if s.wait in WAITS else "touch_dry",
         technique=s.technique, instructions=s.instructions, expected_result=s.expected_result,

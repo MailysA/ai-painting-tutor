@@ -839,6 +839,13 @@ def page_course() -> None:
                 with st.container(key="canvas"):
                     st.image(fetch_bytes(f"/courses/{c['id']}/files/{s['stage_image']}"), width="stretch",
                              alt=t("alt_stage", n=s["number"]))
+            if parts := s.get("substeps"):
+                st.subheader(t("picture_by_picture"))
+                with st.container(key="substeps"):
+                    for k, (col, p) in enumerate(zip(st.columns(len(parts)), parts), 1):
+                        col.image(fetch_bytes(f"/courses/{c['id']}/files/{p['image']}"), width="stretch",
+                                  alt=t("alt_substep", k=k, text=p["text"]))
+                        col.markdown(f"**{k}.** {p['text']}")
             if s.get("stage_source") == "mock_reconstruction":
                 st.warning(t("preview_warning"), icon=":material/info:")
             elif s.get("stage_position") == -1:

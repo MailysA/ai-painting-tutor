@@ -192,3 +192,28 @@ def test_pictures_that_change_nothing_are_never_kept(tmp_path):
     ends = stage_plan.choose_pictures(_bands(tmp_path, [100, 100, 200, 300, 300, 300]), [None] * 6, 14)
     assert len(ends) == 3 and ends[-1] == 5
     assert stage_plan.choose_pictures(_bands(tmp_path, [300]), [None], 14) == [0]
+
+
+def test_step_sheet_shows_every_picture(tmp_path):
+    import io
+
+    paths = _bands(tmp_path, [100, 200, 300])
+    regions = stage_plan.stage_regions(paths)
+    regions[1].parts = stage_plan.stage_regions(paths[1:])
+    img = Image.open(io.BytesIO(stage_plan.step_sheet(paths[-1], regions)))
+    assert img.width == 1560 and img.height > 500 and max(img.size) < 2100
+
+
+def test_pictures_that_go_backwards_are_left_out(tmp_path):
+    ref = _bands(tmp_path, [300])[0].rename(tmp_path / "ref.png")
+    paths = _bands(tmp_path, [100, 200, 150, 180, 250, 300, 290])
+    assert stage_plan.forward_pictures(paths, ref, at_least=3) == [0, 1, 4, 5]
+    assert stage_plan.forward_pictures(paths, ref) == list(range(7))  # too few left: keep everything
+
+
+def test_one_element_painted_in_several_goes_is_one_step(tmp_path):
+    tops = [30, 60, 90, 120, 150, 180, 210, 240, 270, 300]
+    labels = ["Sky", "sky", "Sky", "Hill", "Tree", "House", "Grass", "Path", "Water", "Boat"]
+    paths = _bands(tmp_path, tops)
+    assert stage_plan.choose_pictures(paths, labels, 12) == list(range(10))
+    assert stage_plan.choose_pictures(paths, labels, 12, same_element=3) == list(range(2, 10))

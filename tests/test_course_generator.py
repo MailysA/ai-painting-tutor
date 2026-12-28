@@ -98,3 +98,27 @@ def test_llm_text_uses_colour_names_and_unnumbered_titles(painting):
     assert out[0].title == "Sky"
     assert out[0].instructions[0] == f"Apply {name} in long strokes."
     assert out[0].instructions[1] == "Keep c99 as is."  # unknown keys are left untouched
+
+
+def test_captions_follow_the_pictures_of_the_step(tmp_path):
+    from pathlib import Path
+
+    from backend.services.stage_plan import StageRegion
+
+    def region(name, y0, y1, parts=()):
+        return StageRegion(position=0, image=Path(name), mask=None, label=None, bbox=(0, y0, 1, y1), coverage=0.3, parts=list(parts))
+
+    r = region("stage_00.png", 0, 0.9, [region("part_00_0.png", 0, 0.3), region("stage_00.png", 0.7, 1)])
+    good = course_generator._substeps(r, ["Haut du ciel", "Le sol"], "fr")
+    assert [(x.image, x.text) for x in good] == [("stages/part_00_0.png", "Haut du ciel"), ("stages/stage_00.png", "Le sol")]
+    fallback = course_generator._substeps(r, ["one caption is missing"], "fr")
+    assert len(fallback) == 2 and fallback[0].text != fallback[1].text and "missing" not in fallback[0].text
+    assert course_generator._substeps(region("stage_00.png", 0, 1), ["unexpected"], "fr") == []
+
+
+def test_a_colour_named_in_the_text_gets_its_recipe():
+    palette = color_engine.build_palette([("#4A5A2A", "olive green"), ("#2A3018", "dark olive green"), ("#D8C8A0", "cream")], [
+        "primary_yellow", "primary_red", "primary_blue", "titanium_white", "black"], "en")
+    names = {m.target_name: k for k, m in palette.items()}
+    found = course_generator._colours_named(["Tap Dark olive green on the left.", "Then add cream."], palette)
+    assert found == [names["dark olive green"], names["cream"]]

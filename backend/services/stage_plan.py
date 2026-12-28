@@ -8,11 +8,12 @@ Pillow and NumPy only, deterministic. All positions are fractions of the canvas 
 
 from __future__ import annotations
 
+import io
 from dataclasses import dataclass, field
 from pathlib import Path
 
 import numpy as np
-from PIL import Image, ImageChops, ImageFilter
+from PIL import Image, ImageChops, ImageDraw, ImageFilter, ImageFont, ImageOps
 
 WORK_W = 256  # analysis resolution (width)
 DIFF_THRESHOLD = 28  # 0-255, per channel, after a light blur
@@ -30,6 +31,7 @@ class StageRegion:
     coverage: float  # share of the canvas that changed
     colors: list[str] = field(default_factory=list)  # main colours of the changed area (#RRGGBB)
     lightness: float = 0.5  # mean lightness of the changed area, 0-1
+    parts: list[StageRegion] = field(default_factory=list)  # the same change, picture by picture (none or 2-3)
 
     @property
     def center(self) -> tuple[float, float]:
@@ -111,14 +113,14 @@ def _blank_canvas(first: Image.Image) -> Image.Image:
 
 
 def stage_regions(images: list[Path], masks: list[Path | None] | None = None,
-                  labels: list[str | None] | None = None) -> list[StageRegion]:
+                  labels: list[str | None] | None = None, before: Path | None = None) -> list[StageRegion]:
     """One region per stage that visibly changes the canvas (stages that change nothing are skipped).
 
-    The first stage is compared with the blank canvas the model started from."""
+    The first stage is compared with `before`, or with the blank canvas the model started from."""
     masks = masks or [None] * len(images)
     labels = labels or [None] * len(images)
     regions: list[StageRegion] = []
-    prev: Image.Image | None = None
+    prev: Image.Image | None = _load(before) if before else None
     for i, path in enumerate(images):
         cur = _load(path)
         if prev is None or prev.size != cur.size:
@@ -139,26 +141,46 @@ def stage_regions(images: list[Path], masks: list[Path | None] | None = None,
     return regions
 
 
+MIN_PICTURES = 7  # with the sketch, the shortest tutorial
 MIN_STEP_CHANGE = 0.01  # a picture that changes less of the canvas than this is joined to the next one
 
 
-def choose_pictures(images: list[Path], labels: list[str | None], count: int) -> list[int]:
+def forward_pictures(images: list[Path], reference: Path, at_least: int = MIN_PICTURES) -> list[int]:
+    """Positions of the pictures that bring the canvas closer to the finished painting than all those before.
+    The model often paints over a good area, then paints it again: a learner must not follow it there."""
+    def flat(img: Image.Image) -> np.ndarray:
+        return np.asarray(img.filter(ImageFilter.GaussianBlur(2)), dtype=float)
+
+    first = _load(images[0])
+    wanted, best, forward = flat(_load(reference, first.size)), float("inf"), []
+    for i, path in enumerate(images):
+        gap = float(np.abs(flat(_load(path, first.size)) - wanted).mean())
+        if gap < best:
+            best = gap
+            forward.append(i)
+    return forward if len(forward) >= min(at_least, len(images)) else list(range(len(images)))
+
+
+def choose_pictures(images: list[Path], labels: list[str | None], count: int, before: Path | None = None,
+                    same_element: int = 1) -> list[int]:
     """Positions of at most `count` pictures that show the progression in even strides, the last one included.
 
     The model paints up to 50 pictures: some change the whole sky, others nothing. The two neighbours that
-    together change the canvas least are joined, again and again; painting the same element joins more easily."""
+    together change the canvas least are joined, again and again; painting the same element joins more easily.
+    The first one is compared with `before`, or with the blank canvas. Up to `same_element` pictures of one element
+    (the sky, painted from the top in three goes) make a single step, as long as MIN_PICTURES are left."""
     frames = [_load(p) for p in images]
-    frames = [_blank_canvas(frames[0]), *(f.resize(frames[0].size) for f in frames)]
+    frames = [_load(before, frames[0].size) if before else _blank_canvas(frames[0]), *(f.resize(frames[0].size) for f in frames)]
     names = [(x or "").strip().lower() for x in labels]
 
     def change(start: int, end: int) -> float:
-        """Share of the canvas that differs between two frames (frame 0 is the bare canvas)."""
+        """Share of the canvas that differs between two frames (frame 0 is the canvas before them)."""
         return sum(_changed(frames[start], frames[end]).resize((64, 64), Image.Resampling.BOX).tobytes()) / (255 * 64 * 64)
 
     def joined(i: int) -> float:
         start = ends[i - 1] + 1 if i else 0
         same = names[ends[i]] and names[ends[i]] == names[ends[i + 1]]
-        return change(start, ends[i + 1] + 1) ** 0.5 * (0.5 if same else 1.0)
+        return change(start, ends[i + 1] + 1) ** 0.5 * (0.3 if same else 1.0)
 
     ends = list(range(len(images)))
     costs = [joined(i) for i in range(len(ends) - 1)]
@@ -170,7 +192,11 @@ def choose_pictures(images: list[Path], labels: list[str | None], count: int) ->
         elif len(ends) > count:
             i = costs.index(min(costs))
         else:
-            break
+            one = [j for j in range(len(costs)) if names[ends[j]] and names[ends[j]] == names[ends[j + 1]]
+                   and ends[j + 1] - (ends[j - 1] if j else -1) <= same_element]
+            if not one or len(ends) <= MIN_PICTURES:
+                break
+            i = min(one, key=costs.__getitem__)
         del ends[i], own[i], costs[i]
         own[i] = change(ends[i - 1] + 1 if i else 0, ends[i] + 1)
         for j in (i - 1, i):
@@ -245,6 +271,39 @@ def _contours(img: Image.Image) -> np.ndarray:
 
 
 STRAY_CONTRAST = 14
+
+
+def step_sheet(reference: Path, regions: list[StageRegion]) -> bytes:
+    """One PNG for the AI teacher: the reference, then the canvas after each step, numbered as in the tutorial
+    (4.1, 4.2: the pictures inside step 4)."""
+    cells = []
+    for n, r in enumerate(regions, start=2):
+        cells += [(f"{n}.{k}", p.image) for k, p in enumerate(r.parts, start=1)] or [(f"{n}", r.image)]
+    with Image.open(reference) as img:
+        ref = img.convert("RGB")
+    wide = ref.width >= ref.height
+    cols, title = (5 if wide else 7), 26
+    w = 1560 // cols
+    h = round(w * ref.height / ref.width) + title
+    ref = ImageOps.contain(ref, (1000, 520))
+    top = ref.height + title
+    sheet = Image.new("RGB", (cols * w, top + h * -(-len(cells) // cols)), "white")
+    draw, font = ImageDraw.Draw(sheet), ImageFont.load_default(size=20)
+    draw.text((4, 1), "REFERENCE", fill="black", font=font)
+    sheet.paste(ref, (0, title))
+    for i, (name, path) in enumerate(cells):
+        x, y = i % cols * w, top + i // cols * h
+        draw.text((x + 4, y + 1), f"STEP {name}", fill="black", font=font)
+        with Image.open(path) as img:
+            sheet.paste(img.convert("RGB").resize((w - 6, h - title), Image.Resampling.LANCZOS), (x, y + title))
+    out = io.BytesIO()
+    sheet.save(out, format="PNG")
+    return out.getvalue()
+
+
+def parts_of(stage: Path) -> list[Path]:
+    """The pictures between the stage before and this one, then this one, in order."""
+    return [*sorted(stage.parent.glob(f"{stage.stem.replace('stage_', 'part_')}_*.png")), stage]
 
 
 def repair_late_pictures(pictures: list[Path], reference: Path) -> int:

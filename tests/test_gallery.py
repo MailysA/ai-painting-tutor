@@ -230,3 +230,13 @@ def test_every_picture_is_asked_and_the_useful_ones_kept(bank, monkeypatch, tmp_
     assert len(kept) < 15 and len(kept) == len(list(stages.glob("mask_*.png"))) and kept[-1] == f"stage_{len(kept) - 1:02d}.png"
     assert len(list((stages / "all").glob("*.jpg"))) == 30 and not list((stages / "all").glob("*.png"))
     assert "part 4" in course.steps[-1].stage_prompt or any("part 4" in (s.stage_prompt or "") for s in course.steps)
+    parts = [s.substeps for s in course.steps if s.substeps]
+    assert parts and all(2 <= len(p) <= 3 and all(x.text for x in p) for p in parts)
+    for step in course.steps:
+        for x in step.substeps:
+            assert (storage.course_dir(course.id) / x.image).exists()
+        assert not step.substeps or step.substeps[-1].image == step.stage_image
+    # Another level of the same painting shows the same parts without the model.
+    again = client.post("/courses", json={"artwork_id": art, "materials": {"level": "intermediate"}}).json()["id"]
+    again = storage.get_course(again)
+    assert asked == [50] and abs(len(again.steps) - len(course.steps)) <= 1 and any(s.substeps for s in again.steps)

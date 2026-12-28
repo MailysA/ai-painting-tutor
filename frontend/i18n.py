@@ -146,6 +146,8 @@ STRINGS: dict[str, dict[str, str]] = {
     "publish_free": {"en": "Free for everyone", "fr": "Gratuit pour tout le monde"},
     "publish_free_help": {"en": "Off: only for subscribers, once subscriptions are open.", "fr": "Désactivé : réservé aux abonnés, quand les abonnements seront ouverts."},
     "publish_confirm": {"en": "Publish", "fr": "Publier"},
+    "picture_by_picture": {"en": "Bit by bit", "fr": "Petit à petit"},
+    "alt_substep": {"en": "Canvas, part {k} of the step: {text}", "fr": "La toile, partie {k} de l'étape : {text}"},
     "unfinished": {"en": "The pictures stop before the painting is finished, so this tutorial cannot be published.", "fr": "Les images s'arrêtent avant la fin du tableau : ce tutoriel ne peut pas être publié."},
     "withdraw": {"en": "Withdraw from the gallery", "fr": "Retirer de la galerie"},
     # home
