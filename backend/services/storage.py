@@ -1,4 +1,5 @@
-"""Artworks and tutorials. Records go through store.py (files or database); pictures are files:
+"""Artworks and tutorials. Records go through store.py (files or database); pictures are files, with an
+optional copy in Supabase Storage (pictures.py):
 
 data/artworks/<artwork_id>/original.png
 data/courses/<course_id>/stages/stage_XX.png
@@ -15,6 +16,7 @@ from PIL import Image
 from backend.config import get_settings
 from backend.schemas.artwork import ArtworkRecord
 from backend.schemas.course import Course
+from backend.services import pictures
 from backend.services.store import store, write_atomic  # noqa: F401  (write_atomic is used by other modules)
 
 
@@ -45,6 +47,13 @@ def course_dir(course_id: str) -> Path:
     return _root() / "courses" / _safe_id(course_id)
 
 
+def open_course_dir(course_id: str) -> Path:
+    """The folder of a finished course, with its pictures."""
+    d = course_dir(course_id)
+    pictures.restore(f"courses/{course_id}/stages")
+    return d
+
+
 # --------------------------------------------------------------------------- artworks
 
 
@@ -60,6 +69,7 @@ def save_artwork(filename: str, data: bytes, owner: str | None = None) -> Artwor
     d = artwork_dir(artwork_id)
     d.mkdir(parents=True, exist_ok=True)
     img.save(d / "original.png")
+    pictures.try_save(f"artworks/{artwork_id}")
     rec = ArtworkRecord(id=artwork_id, owner=owner, filename=filename, width=img.width, height=img.height)
     update_artwork(rec)
     return rec
@@ -78,6 +88,7 @@ def update_artwork(rec: ArtworkRecord) -> None:
 
 def artwork_image_path(artwork_id: str) -> Path:
     p = artwork_dir(artwork_id) / "original.png"
+    pictures.restore(f"artworks/{artwork_id}")
     if not p.exists():
         raise NotFoundError(artwork_id)
     return p
@@ -90,7 +101,8 @@ def list_artworks(owner: str | None) -> list[ArtworkRecord]:
 
 
 def delete_artwork(artwork_id: str) -> None:
-    store().delete("artworks", _safe_id(artwork_id))
+    pictures.delete(f"artworks/{_safe_id(artwork_id)}")  # first: if it fails, the record is still there to try again
+    store().delete("artworks", artwork_id)
     shutil.rmtree(artwork_dir(artwork_id), ignore_errors=True)
 
 
@@ -113,7 +125,8 @@ def get_course(course_id: str) -> Course:
 
 
 def delete_course(course_id: str) -> None:
-    store().delete("owner_progress", _safe_id(course_id))
+    pictures.delete(f"courses/{_safe_id(course_id)}")
+    store().delete("owner_progress", course_id)
     store().delete("courses", course_id)
     shutil.rmtree(course_dir(course_id), ignore_errors=True)
 
@@ -130,7 +143,7 @@ def list_courses(owner: str | None = None, published: bool = False) -> list[Cour
 
 
 def course_file(course_id: str, relative: str) -> Path:
-    base = course_dir(course_id).resolve()
+    base = open_course_dir(course_id).resolve()
     p = (base / relative).resolve()
     if base not in p.parents or not p.exists():
         raise NotFoundError(relative)

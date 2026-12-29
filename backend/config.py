@@ -17,6 +17,9 @@ class Settings(BaseSettings):
     data_dir: Path = PROJECT_ROOT / "data"
     # Records in PostgreSQL (Supabase) instead of JSON files. Holds a password: only in .env.
     database_url: str | None = None
+    # Pictures copied to a private Supabase Storage bucket. The secret key opens everything: only in .env.
+    supabase_url: str | None = None  # https://<project>.supabase.co
+    supabase_secret_key: str | None = None
     knowledge_dir: Path = PROJECT_ROOT / "knowledge"
     prompts_dir: Path = PROJECT_ROOT / "prompts"
     bank_dir: Path = PROJECT_ROOT / "data" / "bank"  # public-domain landscapes (python -m scripts.met_bank)

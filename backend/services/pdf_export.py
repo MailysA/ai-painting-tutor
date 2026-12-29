@@ -333,7 +333,7 @@ def _mix_row(pdf: CoursePDF, lang: str):
 
 
 def _step_row(pdf: CoursePDF, course: Course, lang: str):
-    base = storage.course_dir(course.id)
+    base = storage.open_course_dir(course.id)
     colon = " : " if lang == "fr" else ": "
 
     def labelled(x: float, y: float, w: float, key: str, text: str, draw: bool, s: float) -> float:

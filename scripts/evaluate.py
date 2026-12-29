@@ -33,7 +33,7 @@ def auto(ids: list[str], out: Path) -> None:
     out.mkdir(parents=True, exist_ok=True)
     lines = ["# Contrôles automatiques", ""]
     for course in _courses(ids):
-        rep = evaluation.evaluate(course, storage.course_dir(course.id), storage.artwork_image_path(course.artwork_id))
+        rep = evaluation.evaluate(course, storage.open_course_dir(course.id), storage.artwork_image_path(course.artwork_id))
         (out / f"auto_{course.id}.json").write_text(json.dumps(asdict(rep), ensure_ascii=False, indent=1), "utf-8")
         lines += [f"## Cours {course.id[:8]} — {rep.variant}", ""]
         lines += [f"- **{CRITERIA_LABELS[c]}** : " + (f"{rep.score(c):.0%} des contrôles réussis" if rep.score(c) is not None else "—")
