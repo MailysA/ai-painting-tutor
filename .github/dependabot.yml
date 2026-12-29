@@ -1,17 +1,30 @@
 version: 2
 updates:
+  # Installed Python versions are pinned in the lock files, refreshed with pip-compile (see README).
+  # A PR is opened only when requirements*.txt does not already allow the new version.
   - package-ecosystem: pip
     directory: /
     schedule:
       interval: weekly
-    open-pull-requests-limit: 10
+    versioning-strategy: increase-if-necessary
+    open-pull-requests-limit: 5
+    groups:
+      python:
+        patterns: ["*"]
+  # Python stays on the version tested by the CI (3.13): change both together, by hand.
   - package-ecosystem: docker
     directory: /
     schedule:
       interval: weekly
     open-pull-requests-limit: 5
+    ignore:
+      - dependency-name: python
+        update-types: ["version-update:semver-major", "version-update:semver-minor"]
   - package-ecosystem: github-actions
     directory: /
     schedule:
       interval: weekly
     open-pull-requests-limit: 5
+    groups:
+      actions:
+        patterns: ["*"]

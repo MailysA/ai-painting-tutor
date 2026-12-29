@@ -6,6 +6,27 @@ paints you actually own.
 
 See [CLAUDE.md](CLAUDE.md) for product scope and decisions.
 
+## Links: reopen the project
+
+| Service | Used for | Link |
+|---|---|---|
+| App on this computer | Learner and admin screens (once started, see below) | [localhost:8501](http://localhost:8501) · [landing page](http://localhost:8501/?vitrine=1) · [API docs](http://localhost:8000/docs) |
+| GitHub | Code, tests, security checks | [Repository](https://github.com/MailysA/ai-painting-tutor) · [Pull requests](https://github.com/MailysA/ai-painting-tutor/pulls) · [Actions](https://github.com/MailysA/ai-painting-tutor/actions) · [Docker images](https://github.com/MailysA/ai-painting-tutor/pkgs/container/ai-painting-tutor) |
+| Modal | Runs Inverse Painting on a GPU (in use) | [App](https://modal.com/apps/mailysa/main/deployed/inverse-painting) · [Usage and spending limit](https://modal.com/settings/mailysa/usage) |
+| Supabase | Database (in use) and pictures (private bucket) | [Project](https://supabase.com/dashboard/project/mfnjzxftgzqwdowvqfiu) |
+| Google Cloud | Google sign-in | [OAuth clients](https://console.cloud.google.com/auth/clients) |
+| OpenAI | Writes the tutorials (`LLM_PROVIDER=openai`) | [Usage](https://platform.openai.com/usage) · [API keys](https://platform.openai.com/api-keys) |
+| Claude | Alternative to OpenAI | [Console](https://platform.claude.com/) |
+
+Start the app with the gallery and Google sign-in (already installed), in two terminals:
+
+```bash
+APP_MODE=public DATA_DIR=data/public .venv/bin/uvicorn backend.main:app --port 8000
+.venv/bin/streamlit run frontend/app.py
+```
+
+Keys and passwords are never written here: they are in `.env` and `.streamlit/secrets.toml`, which Git ignores.
+
 ## Quick start (no paid API key, no GPU)
 
 ```bash
@@ -39,7 +60,9 @@ backend/services/
   course_generator.py          LLM or template course, with enforced business rules
   pipeline.py                  analysis → reconstruction → mixes → steps (background job)
   llm.py                       interchangeable Claude / OpenAI JSON layer
-  storage.py, progress_manager.py   local JSON/PNG persistence in data/
+  storage.py, store.py         records in JSON files or PostgreSQL, pictures in data/
+  pictures.py                  optional copy of the pictures in Supabase Storage
+  progress_manager.py          progress of each learner
 runpod_service/                inference service deployed on the RunPod GPU Pod
 knowledge/                     pigments, mixing recipes, brushes, techniques (editable JSON)
 prompts/                       analysis and course prompts
@@ -167,10 +190,17 @@ someone a plan by hand, change `plan` in `data/accounts/<id>.json`.
 
 **Database (Supabase, optional).** Without `DATABASE_URL`, records are JSON files in `DATA_DIR`. With it, accounts,
 tutorials, progress and the daily count go to PostgreSQL, in a private schema that Supabase's web API does not
-serve; the table is created at the first start. Pictures stay in `DATA_DIR` for now. In Supabase, click *Connect*,
+serve; the table is created at the first start. In Supabase, click *Connect*,
 copy the *Session pooler* address into `.env` and put your database password in it. Then copy the existing records:
 `APP_MODE=public DATA_DIR=data/public python -m scripts.to_database` (preview), then again with `--write`.
 Run the tests on a throwaway PostgreSQL with `TEST_DATABASE_URL=… pytest` (its table is emptied).
+
+With `DATABASE_URL` set, local mode reads the database too: put `DATABASE_URL=` before the command to see the files again.
+
+**Pictures (Supabase Storage, optional).** With `SUPABASE_URL` and `SUPABASE_SECRET_KEY` (Project Settings > API Keys),
+pictures are also copied to a private bucket, and downloaded again when the disk does not have them. Visitors never reach
+the bucket: the API checks who asks. Send the existing pictures with
+`APP_MODE=public DATA_DIR=data/public python -m scripts.to_storage` (preview), then again with `--write`.
 
 **Limit**: `GLOBAL_DAILY_COURSE_LIMIT` (20) caps the tutorials all administrators start per day; failed ones are
 given back. Without a database, run a single API process: the count uses a local lock.
@@ -214,4 +244,4 @@ that produced it in `generated_by`.
 - The analysis is cached per artwork. Changing the level later reuses it.
 - Step illustrations come from reconstructed stages (plus the traced sketch). No image generation is used yet.
 - Courses generated before the picture-driven steps keep their old, generic steps; create them again.
-- Pictures are stored on the local disk (`data/`) only.
+- Without Supabase Storage, pictures are only on the local disk (`data/`). The bank of paintings always is.

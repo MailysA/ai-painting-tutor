@@ -12,7 +12,7 @@ from PIL import Image, ImageChops
 from backend.schemas.artwork import ArtworkAnalysis
 from backend.schemas.course import Course, CourseStatus, TechniquePreview
 from backend.schemas.materials import Materials
-from backend.services import color_engine, course_generator, difficulty, knowledge, stage_plan, storage, vision_analyzer
+from backend.services import color_engine, course_generator, difficulty, knowledge, pictures, stage_plan, storage, vision_analyzer
 from backend.services.inverse_painting import (
     InversePaintingError,
     MockInversePaintingProvider,
@@ -116,10 +116,11 @@ def _keep_pictures(recon: ReconstructionResult, out_dir: Path, count: int, refer
 def _earlier_pictures(course: Course, out_dir: Path, count: int, reference: Path) -> ReconstructionResult | None:
     """The pictures already reconstructed for the same artwork: writing the same painting for another level,
     or with other paints, then costs no GPU time."""
-    earlier = storage.list_courses(owner=course.owner)
-    for old in sorted(earlier, key=lambda c: not (storage.course_dir(c.id) / "stages" / "all").exists()):
-        if (old.id == course.id or old.artwork_id != course.artwork_id or old.owner != course.owner
-                or old.status != CourseStatus.done or is_unfinished(old) or old.generated_by.get("reconstruction") != "inverse_painting"):
+    earlier = [c for c in storage.list_courses(owner=course.owner)
+               if c.id != course.id and c.artwork_id == course.artwork_id and c.owner == course.owner
+               and c.status == CourseStatus.done and c.generated_by.get("reconstruction") == "inverse_painting"]
+    for old in sorted(earlier, key=lambda c: not (storage.open_course_dir(c.id) / "stages" / "all").exists()):
+        if is_unfinished(old):
             continue
         source = storage.course_dir(old.id) / "stages"
         if everything := sorted((source / "all").glob("*.jpg")):
@@ -145,8 +146,8 @@ def _earlier_pictures(course: Course, out_dir: Path, count: int, reference: Path
 
 def is_unfinished(course: Course) -> bool:
     """The last reconstructed picture leaves a part of the canvas bare."""
-    pictures = sorted((storage.course_dir(course.id) / "stages").glob("stage_*.png"))
-    return bool(pictures) and stage_plan.bare_share(pictures[-1], storage.artwork_image_path(course.artwork_id)) > 0.01
+    stages = sorted((storage.open_course_dir(course.id) / "stages").glob("stage_*.png"))
+    return bool(stages) and stage_plan.bare_share(stages[-1], storage.artwork_image_path(course.artwork_id)) > 0.01
 
 
 def _regions(stages: list[StageImage]) -> list[stage_plan.StageRegion]:
@@ -154,9 +155,9 @@ def _regions(stages: list[StageImage]) -> list[stage_plan.StageRegion]:
         regions = stage_plan.stage_regions([s.image_path for s in stages], [s.mask_path for s in stages],
                                            [s.prompt for s in stages])
         for r in regions:
-            pictures, record = stage_plan.parts_of(r.image), r.image.with_name(PARTS)
+            shown, record = stage_plan.parts_of(r.image), r.image.with_name(PARTS)
             labels = json.loads(record.read_text(encoding="utf-8")) if record.exists() else {}
-            parts = stage_plan.stage_regions(pictures, labels=[labels.get(p.name) for p in pictures],
+            parts = stage_plan.stage_regions(shown, labels=[labels.get(p.name) for p in shown],
                                              before=stages[r.position - 1].image_path if r.position else None)
             r.parts = parts if len(parts) > 1 else []
         return regions
@@ -245,6 +246,7 @@ def run_course(course_id: str) -> Course:
             sketch = stage_plan.sketch_image(image_path, size, stages_dir / "sketch.png")
         _attach_pictures(steps, recon.stages, storage.course_dir(course_id), recon.source, sketch)
         course.steps = steps
+        pictures.try_save(f"courses/{course_id}/stages")
         _set_status(course, CourseStatus.done, " ".join(messages))
     except Exception as exc:  # surface any failure to the UI instead of leaving the job "running"
         log.exception("Course %s failed", course_id)
@@ -280,7 +282,7 @@ def relocalize_course(course_id: str, lang: str) -> Course:
     palette = color_engine.build_palette([(c.hex, c.name) for c in analysis.dominant_colors], materials.pigment_ids, lang)
     if any(s.stage_position is not None for s in course.steps):
         # Written from the pictures: rebuild the same steps from the same pictures.
-        base = storage.course_dir(course_id)
+        base = storage.open_course_dir(course_id)
         stages = _stages_on_disk(base / "stages", {s.stage_position: s.stage_prompt for s in course.steps})
         source = next((s.stage_source for s in course.steps if s.stage_position not in (None, -1)), "none")
         steps = course_generator.stage_steps(analysis, materials, palette, _regions(stages))

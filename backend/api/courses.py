@@ -7,7 +7,7 @@ from pydantic import BaseModel
 from backend.api.gallery import preview
 from backend.schemas.account import Account
 from backend.schemas.course import Course, CourseStatus, CreateCourseRequest, Progress, Published, PublishRequest
-from backend.services import pdf_export, pipeline, progress_manager, quota, storage
+from backend.services import pdf_export, pictures, pipeline, progress_manager, quota, storage
 from backend.security import current_account, owned_artwork, owned_course, readable_course, require_admin, require_api_token
 
 router = APIRouter(prefix="/courses", tags=["courses"], dependencies=[Depends(require_api_token)])
@@ -86,6 +86,11 @@ def publish(req: PublishRequest, admin: Account | None = Depends(require_admin),
         raise HTTPException(409, "This tutorial was made without the painting model or the AI teacher. Generate it again before publishing.")
     if pipeline.is_unfinished(course):
         raise HTTPException(409, "The pictures stop before the painting is finished: a part of the canvas stays bare.")
+    try:  # learners must still see the pictures if this disk is lost
+        pictures.save(f"artworks/{course.artwork_id}")
+        pictures.save(f"courses/{course.id}/stages")
+    except pictures.PictureStorageError:
+        raise HTTPException(502, "The pictures could not be saved online. Try again in a moment.")
     source = storage.get_artwork(course.artwork_id).source
     if source is None and not req.rights_confirmed:
         raise HTTPException(422, "Confirm that you may publish this picture.")
