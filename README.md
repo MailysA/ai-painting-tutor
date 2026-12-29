@@ -6,6 +6,28 @@ paints you actually own.
 
 See [CLAUDE.md](CLAUDE.md) for product scope and decisions.
 
+## Links: reopen the project
+
+| Service | Used for | Link |
+|---|---|---|
+| App on this computer | Learner and admin screens (once started, see below) | [localhost:8501](http://localhost:8501) · [landing page](http://localhost:8501/?vitrine=1) · [API docs](http://localhost:8000/docs) |
+| GitHub | Code, tests, security checks | [Repository](https://github.com/MailysA/ai-painting-tutor) · [Pull requests](https://github.com/MailysA/ai-painting-tutor/pulls) · [Actions](https://github.com/MailysA/ai-painting-tutor/actions) · [Docker images](https://github.com/MailysA/ai-painting-tutor/pkgs/container/ai-painting-tutor) |
+| Modal | Runs Inverse Painting on a GPU (in use) | [App](https://modal.com/apps/mailysa/main/deployed/inverse-painting) · [Usage and spending limit](https://modal.com/settings/mailysa/usage) |
+| Supabase | Database (project created, `DATABASE_URL` not set yet) | [Project](https://supabase.com/dashboard/project/mfnjzxftgzqwdowvqfiu) |
+| Cloudflare R2 | Online picture storage (planned, not in the code yet) | [Dashboard](https://dash.cloudflare.com) |
+| Google Cloud | Google sign-in | [OAuth clients](https://console.cloud.google.com/auth/clients) |
+| OpenAI | Writes the tutorials (`LLM_PROVIDER=openai`) | [Usage](https://platform.openai.com/usage) · [API keys](https://platform.openai.com/api-keys) |
+| Claude | Alternative to OpenAI | [Console](https://platform.claude.com/) |
+
+Start the app with the gallery and Google sign-in (already installed), in two terminals:
+
+```bash
+APP_MODE=public DATA_DIR=data/public .venv/bin/uvicorn backend.main:app --port 8000
+.venv/bin/streamlit run frontend/app.py
+```
+
+Keys and passwords are never written here: they are in `.env` and `.streamlit/secrets.toml`, which Git ignores.
+
 ## Quick start (no paid API key, no GPU)
 
 ```bash
