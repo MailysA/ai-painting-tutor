@@ -194,7 +194,7 @@ session is a signed cookie that lasts 30 days. Copy `.streamlit/secrets.toml.exa
 `X-Account-Id` header), so its port must stay private.
 
 **Plans** are in `knowledge/plans.json`: price, and whether they open the whole gallery or only the tutorials
-published as free. Payment is not implemented: plans with `"available": false` show "Coming soon". To give
+published as free. Payment is not implemented: plans with `"available": false` are not shown on the site. To give
 someone a plan by hand, change `plan` in `data/accounts/<id>.json`.
 
 **Database (Supabase, optional).** Without `DATABASE_URL`, records are JSON files in `DATA_DIR`. With it, accounts,
@@ -249,7 +249,9 @@ that produced it in `generated_by`.
 - Mixing recipes are approximate. Brands differ, so always test on a scrap first.
 - Mock mode produces generic lessons (it does not know what the painting depicts).
 - Offline courses follow the language switch (`POST /courses/{id}/language` rewrites the text and keeps
-  illustrations and progress). Courses written by an AI provider keep their language; create them again.
+  illustrations and progress). A tutorial written by an AI provider is written once, in one language. Its translation
+  is stored with it and shown when the reader changes language: `python -m scripts.translations export FOLDER` lists the
+  texts of the published tutorials, `import FOLDER en` checks the translated files, `--write` stores them (no AI cost).
 - The analysis is cached per artwork. Changing the level later reuses it.
 - Step illustrations come from reconstructed stages (plus the traced sketch). No image generation is used yet.
 - Courses generated before the picture-driven steps keep their old, generic steps; create them again.

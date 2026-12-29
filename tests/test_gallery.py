@@ -6,7 +6,8 @@ import pytest
 from PIL import Image
 
 from backend.config import get_settings
-from backend.services import accounts, inverse_painting, knowledge, pipeline, storage
+from backend.services import accounts, gallery, inverse_painting, knowledge, pipeline, storage
+from scripts import translations
 from scripts.met_bank import crop_edges
 from tests.conftest import make_landscape
 from tests.test_accounts import ana, client, public, sign_in  # noqa: F401
@@ -240,3 +241,61 @@ def test_every_picture_is_asked_and_the_useful_ones_kept(bank, monkeypatch, tmp_
     again = client.post("/courses", json={"artwork_id": art, "materials": {"level": "intermediate"}}).json()["id"]
     again = storage.get_course(again)
     assert asked == [50] and abs(len(again.steps) - len(course.steps)) <= 1 and any(s.substeps for s in again.steps)
+
+
+def test_a_translated_tutorial_is_read_in_both_languages(tutorial, tmp_path):
+    publish(tutorial)
+    course = storage.get_course(tutorial["course"])
+    written = course.materials.language
+    other = "fr" if written == "en" else "en"
+    texts = gallery.texts(course)
+    assert course.title in texts and course.steps[0].stage_image not in texts and len(set(texts)) == len(texts)
+    course.translations[other] = {text: f"[{text}]" for text in texts}
+    storage.save_course(course)
+
+    _, ben = sign_in("ben")
+    url = f"/courses/{tutorial['course']}"
+    for who in (ben, tutorial["headers"]):
+        before = client.get(url, headers=who).json()
+        assert client.get(url, params={"lang": written}, headers=who).json() == before
+        seen = client.get(url, params={"lang": other}, headers=who).json()
+        assert seen["materials"]["language"] == seen["analysis"]["language"] == other and seen["published"]["title"] == "[Le lac]"
+        assert not before["translations"] and not seen["translations"]
+        for a, b in zip(before["steps"], seen["steps"], strict=True):
+            assert b["instructions"] == [f"[{x}]" for x in a["instructions"]] and b["title"] == f"[{a['title']}]"
+            assert b["brush_name"] == knowledge.brush_text(a["brush_id"], "name", other)
+            assert all(a[k] == b[k] for k in ("stage_image", "brush_id", "tools", "wait", "color_keys"))
+        for key, m in before["palette_mixes"].items():
+            mix = seen["palette_mixes"][key]
+            assert mix["target_name"] == f"[{m['target_name']}]" and mix["proportions"] != m["proportions"] or not m["components"]
+            assert [(c["pigment_id"], c["parts"]) for c in mix["components"]] == [(c["pigment_id"], c["parts"]) for c in m["components"]]
+    assert client.get("/catalogue", params={"lang": other}).json()[0]["title"] == "[Le lac]"
+    assert client.get("/catalogue").json()[0]["title"] == "Le lac"
+    client.put(f"{url}/progress", json={"current_step": 1, "completed_steps": []}, headers=ben)
+    listed = client.get("/courses", params={"lang": other}, headers=ben).json()[0]
+    assert listed["published"]["title"] == "[Le lac]" and not listed["translations"]
+    name = client.get(f"{url}/export.pdf", params={"lang": "fr"}, headers=ben).headers["content-disposition"]
+    assert "cours-de-peinture" in name
+    assert client.get(url, params={"lang": "de"}, headers=ben).status_code == 422
+    assert storage.get_course(course.id) == course  # reading changes nothing
+
+
+def test_an_incomplete_translation_is_not_stored(tutorial, tmp_path, capsys):
+    publish(tutorial)
+    course = storage.get_course(tutorial["course"])
+    other = "fr" if course.materials.language == "en" else "en"
+    translations.export(tmp_path)
+    source, = tmp_path.glob("*.txt")
+    lines = source.read_text("utf-8").splitlines()
+    assert lines == [t.replace("\n", " ") for t in gallery.texts(course)]
+    target = tmp_path / f"{course.id[:8]}.{other}.txt"
+    target.write_text("\n".join(lines[1:]), encoding="utf-8")
+    with pytest.raises(SystemExit):
+        translations.load(tmp_path, other, True)
+    source.write_text("\n".join(lines[1:]), encoding="utf-8")
+    translations.load(tmp_path, other, True)
+    assert "missing:" in capsys.readouterr().out and not storage.get_course(course.id).translations
+    source.write_text("\n".join(lines), encoding="utf-8")
+    target.write_text("\n".join(x.upper() for x in lines), encoding="utf-8")
+    translations.load(tmp_path, other, True)
+    assert gallery.in_language(storage.get_course(course.id), other).title == "LE LAC"

@@ -1,13 +1,11 @@
-from typing import Literal
-
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException
 from fastapi.responses import FileResponse, Response
 from pydantic import BaseModel
 
-from backend.api.gallery import preview
+from backend.api.gallery import Language, preview
 from backend.schemas.account import Account
 from backend.schemas.course import Course, CourseStatus, CreateCourseRequest, Progress, Published, PublishRequest
-from backend.services import pdf_export, pictures, pipeline, progress_manager, quota, storage
+from backend.services import gallery, pdf_export, pictures, pipeline, progress_manager, quota, storage
 from backend.security import current_account, owned_artwork, owned_course, readable_course, require_admin, require_api_token
 
 router = APIRouter(prefix="/courses", tags=["courses"], dependencies=[Depends(require_api_token)])
@@ -40,17 +38,17 @@ def create_course(req: CreateCourseRequest, background: BackgroundTasks,
 
 
 @router.get("", response_model=list[Course])
-def list_courses(account: Account | None = Depends(current_account)) -> list[Course]:
+def list_courses(lang: Language | None = None, account: Account | None = Depends(current_account)) -> list[Course]:
     """The caller's own courses, then the gallery tutorials they have started."""
     if account is None:
-        return storage.list_courses()
+        return [gallery.in_language(c, lang) for c in storage.list_courses()]
     courses = storage.list_courses(owner=account.id)
     for course_id in progress_manager.started(account.id):
         try:
             courses.append(readable_course(course_id, account))
         except HTTPException:
             continue  # withdrawn from the gallery, or no longer in their plan
-    return courses
+    return [gallery.in_language(c, lang) for c in courses]
 
 
 @router.get("/quota", response_model=quota.Quota)
@@ -60,12 +58,13 @@ def get_quota(account: Account | None = Depends(require_admin)) -> quota.Quota:
 
 
 @router.get("/{course_id}", response_model=Course)
-def get_course(course: Course = Depends(open_course)) -> Course:
-    return course
+def get_course(lang: Language | None = None, course: Course = Depends(open_course)) -> Course:
+    """lang: the reader's language, for the tutorials that were translated."""
+    return gallery.in_language(course, lang)
 
 
 class LanguageUpdate(BaseModel):
-    language: Literal["en", "fr"]
+    language: Language
 
 
 @router.post("/{course_id}/language", response_model=Course)
@@ -121,10 +120,11 @@ def get_original(small: bool = False, course: Course = Depends(open_course)) -> 
 
 
 @router.get("/{course_id}/export.pdf")
-def export_pdf(course: Course = Depends(open_course)) -> Response:
+def export_pdf(lang: Language | None = None, course: Course = Depends(open_course)) -> Response:
     """Printable PDF: cover, one line per colour mix, one line per step."""
     if course.status != CourseStatus.done:
         raise HTTPException(409, "The course is not ready yet.")
+    course = gallery.in_language(course, lang)
     name = "cours-de-peinture" if course.materials.language == "fr" else "painting-course"
     return Response(
         pdf_export.course_pdf(course),

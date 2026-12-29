@@ -5,10 +5,12 @@ from __future__ import annotations
 import base64
 import html
 import io
+import json
 import math
 import os
 import time
 from collections.abc import Callable
+from pathlib import Path
 
 import httpx
 import streamlit as st
@@ -103,6 +105,9 @@ st.html(
   .st-key-history button > div { min-width: 0; justify-content: flex-start; }
   .st-key-history button p { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; white-space: normal; text-align: left; font-size: .85rem; line-height: 1.25; }
 
+  .st-key-top_language { position: absolute; top: .8rem; right: 1rem; width: fit-content !important; z-index: 1000000; background: #FFFFFF; border-radius: 999px;
+    box-shadow: 0 2px 8px rgba(16,25,79,.3); }
+
   .dots { display: inline-flex; gap: 6px; }
   .dots .dot { width: 17px; height: 16px; border-radius: 55% 45% 50% 50% / 50% 58% 42% 50%; border: 2px solid #2236B0; display: inline-block; }
   .dots .dot.on { background: #2236B0; }
@@ -121,6 +126,19 @@ st.html(
   .tile b { font-size: 1.05rem; line-height: 1.25; color: #17193A; }
   .tile span { color: #55566F; font-size: .92rem; }
   .tile .pill { font-size: .8rem; }
+  .coming { margin-top: 2rem; }
+  .coming h2 { font: 800 1.7rem/1.1 'Bricolage Grotesque', sans-serif; letter-spacing: -.02em; color: #17193A; margin: 0; padding: 0; }
+  .coming p { color: #55566F; font-size: 1rem; margin: .5rem 0 1.4rem; }
+  .coming ul { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 1.4rem 1.2rem; }
+  .coming li { margin: 0; padding: 0; display: flex; flex-direction: column; gap: .15rem; }
+  .coming .pic { position: relative; margin-bottom: .4rem; }
+  .coming img { display: block; width: 100%; aspect-ratio: 4 / 3; object-fit: cover; border-radius: 14px; filter: grayscale(1); opacity: .5; }
+  .coming .lock { position: absolute; left: 8px; bottom: 8px; display: inline-flex; align-items: center; gap: .3rem; background: #FFFFFF; color: #17193A;
+    border-radius: 999px; padding: .15rem .6rem; font-size: .8rem; font-weight: 600; }
+  .coming .lock::before { content: ""; width: 13px; height: 13px; background: currentColor; mask: var(--padlock) center / contain no-repeat;
+    --padlock: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M7 10V7a5 5 0 0 1 10 0v3h1a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1v-9a1 1 0 0 1 1-1zm2 0h6V7a3 3 0 0 0-6 0z'/%3E%3C/svg%3E"); }
+  .coming li b { font-size: .95rem; line-height: 1.25; color: #55566F; }
+  .coming li > span { font-size: .85rem; color: #6B6C82; }
   .muted { color: #55566F; font-size: 1rem; }
   @media (max-width: 720px) { .st-key-hero { margin-top: 13.5rem; } .chip .dab { height: 46px; } }
 </style>
@@ -231,7 +249,8 @@ def app_mode() -> str:
 
 @st.cache_data(show_spinner=False, ttl=600)
 def plans() -> list[dict]:
-    return api("GET", "/plans")
+    """The offers open today: a paid one stays hidden until it is "available" in knowledge/plans.json."""
+    return [p for p in api("GET", "/plans") if p["available"]]
 
 
 def signed_in() -> bool:
@@ -313,30 +332,49 @@ def tutorial_card(c: dict, choose: Callable[[dict], None]) -> None:
         choose(c)
 
 
+COMING = Path(__file__).with_name("static") / "coming"
+
+
+def coming_grid(tutorials: list[dict]) -> None:
+    """The paintings of the bank without a published tutorial: greyed, and nothing to click."""
+    ready = {c["url"] for c in tutorials}
+    cards = [p for p in json.loads((COMING / "cards.json").read_text("utf-8")) if p["url"] not in ready]
+    if not cards:
+        return
+    tiles = "".join(
+        f'<li><div class="pic"><img src="app/static/coming/{p["bank_id"]}.jpg" alt="" loading="lazy"><span class="lock">{html.escape(t("coming"))}</span></div>'
+        f'<b>{html.escape(p["title_fr" if ss.lang == "fr" else "title_en"])}</b><span>{html.escape(byline(p))}</span></li>' for p in cards)
+    st.html(f'<section class="coming"><h2>{html.escape(t("coming_title"))}</h2><p>{html.escape(t("coming_lead"))}</p><ul>{tiles}</ul></section>')
+
+
 def landing_gallery() -> None:
-    if tutorials := api("GET", "/catalogue"):
+    if tutorials := api("GET", "/catalogue", params={"lang": ss.lang}):
         st.html(f'<section class="l-section"><h2>{html.escape(t("gallery_title"))}</h2><p>{html.escape(t("gallery_lead"))}</p></section>')
         for c in tutorials:
             c["locked"] = False  # everybody signs in first
-        picture_grid(tutorials[:6], "landing", lambda c: tutorial_card(c, lambda _: sign_in()))
+        picture_grid(tutorials, "landing", lambda c: tutorial_card(c, lambda _: sign_in()))
+        coming_grid(tutorials)
 
 
 # --------------------------------------------------------------------------- access
 
 
 def language_switch() -> None:
-    st.segmented_control(
-        f"{_t('language', 'fr')} / {_t('language', 'en')}", list(LANGS), format_func=LANGS.get,
-        default=ss.lang, key="lang_switch", label_visibility="collapsed",
-    )
+    """Top right corner of every page."""
+    with st.container(key="top_language", width="content"):
+        st.segmented_control(
+            f"{_t('language', 'fr')} / {_t('language', 'en')}", list(LANGS), format_func=LANGS.get,
+            default=ss.lang, key="lang_switch", label_visibility="collapsed", required=True,
+        )
 
 
 def page_footer() -> None:
     health = api("GET", "/health")
-    footer.render(t, language_switch, health["app_mode"] == "public", health["llm_provider"], *CONTACT)
+    footer.render(t, health["app_mode"] == "public", health["llm_provider"], *CONTACT)
 
 
-ss.lang = ss.get("lang_switch") or ss.lang  # the switch sits below the texts it translates
+ss.lang = ss.get("lang_switch") or ss.lang
+language_switch()
 
 if (app_mode() == "public" and not signed_in()) or (app_mode() == "local" and "vitrine" in st.query_params):
     landing.render(t, plans(), drips, swatch, lambda pid: pigment_name(pid, next(p["name"] for p in pigments() if p["id"] == pid), ss.lang),
@@ -386,7 +424,7 @@ with st.sidebar:
     if is_admin() and st.button(t("new_painting"), icon=":material/add:", key="new_painting", width="stretch"):
         ss.artwork, ss.course_id, ss.step = None, None, 1
         go("create" if ss.account else "home")
-    courses = [c for c in api("GET", "/courses") if c["status"] == "done"][:12]
+    courses = [c for c in api("GET", "/courses", params={"lang": ss.lang}) if c["status"] == "done"][:12]
     with st.container(key="history", gap=None):
         st.caption(t("my_courses") if courses else t("no_courses"))
         for c in courses:
@@ -414,7 +452,8 @@ def page_account() -> None:
     st.markdown(html.escape(account["email"]))
     paints_button()
     st.html(landing.CSS)
-    for col, plan, colour in zip(st.columns(len(plans()), gap="medium"), plans(), landing.PLAN_COLOURS):
+    offers = plans() if len(plans()) > 1 else []  # nothing to compare while everything is free
+    for col, plan, colour in zip(st.columns(len(offers) or 1, gap="medium"), offers, landing.PLAN_COLOURS):
         with col, st.container(key=f"plan_{plan['id']}"):
             st.html(landing.plan_card(plan, t, colour))
             mine = plan["id"] == account["plan"]
@@ -456,10 +495,11 @@ def page_gallery() -> None:
     st.title(t("gallery_title"))
     st.markdown(t("gallery_lead"))
     paints_button()
-    tutorials = api("GET", "/catalogue")
+    tutorials = api("GET", "/catalogue", params={"lang": ss.lang})
     if not tutorials:
         st.info(t("gallery_empty_admin" if is_admin() else "gallery_empty"), icon=":material/brush:")
     picture_grid(tutorials, "gallery", lambda c: tutorial_card(c, start_tutorial))
+    coming_grid(tutorials)
 
 
 def start_tutorial(entry: dict) -> None:
@@ -678,7 +718,7 @@ def colours_scene(c: dict) -> str:
 def wait_for_course(course_id: str) -> dict:
     """Until the tutorial is ready: the learner's painting builds up in 3D acrylic while it is studied,
     then its colours splash and mix, with a few techniques."""
-    c = api("GET", f"/courses/{course_id}")
+    c = api("GET", f"/courses/{course_id}", params={"lang": ss.lang})
     if c["status"] in ("done", "failed"):
         return c
     page = st.empty()
@@ -704,7 +744,7 @@ def wait_for_course(course_id: str) -> dict:
             lo, hi = COURSE_PHASES[phase]
             bar.progress(lo + (hi - lo) * (1 - math.exp(-(time.monotonic() - since) / 40)))
             time.sleep(1.0)
-            c = api("GET", f"/courses/{course_id}")
+            c = api("GET", f"/courses/{course_id}", params={"lang": ss.lang})
         if c["status"] == "done":
             steps.html(phases_html(5))
             bar.progress(1.0)
@@ -741,10 +781,10 @@ def mix_card(m: dict) -> None:
 
 def course_pdf(course_id: str):
     """Deferred download: the PDF is only built when the button is clicked."""
-    headers = account_headers()  # read now: the click runs build() outside the visitor's session
+    headers, lang = account_headers(), ss.lang  # read now: the click runs build() outside the visitor's session
 
     def build() -> bytes:
-        r = httpx.get(f"{API_URL}/courses/{course_id}/export.pdf", timeout=120, headers=headers)
+        r = httpx.get(f"{API_URL}/courses/{course_id}/export.pdf", params={"lang": lang}, timeout=120, headers=headers)
         r.raise_for_status()
         return r.content
     return build
@@ -766,7 +806,7 @@ def publication_bar(c: dict) -> None:
         else:
             st.html(f'<span class="pill">{t("draft_only_you")}</span>')
         if st.button(t("publish_edit") if card_ else t("publish"), icon=":material/public:", type="secondary" if card_ else "primary"):
-            publish_dialog(c)
+            publish_dialog(api("GET", f"/courses/{c['id']}"))  # as written: the card keeps its original title
         if card_ and st.button(t("withdraw"), icon=":material/visibility_off:", type="tertiary"):
             api("DELETE", f"/courses/{c['id']}/publication")
             st.rerun()

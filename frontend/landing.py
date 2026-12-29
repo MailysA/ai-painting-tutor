@@ -140,11 +140,13 @@ def render(t: Callable[..., str], plans: list[dict], drips: Callable[[], None], 
             f'<div class="l-recipe">{swatch(target, t("land_mix_name"), big=True)}<br>{recipe}</div></section>')
 
     st.html(f'<section class="l-section"><h2>{html.escape(t("land_plans_title"))}</h2><p>{html.escape(t("land_plans_text"))}</p></section>')
-    for col, plan, colour in zip(st.columns(len(plans), gap="medium"), plans, PLAN_COLOURS):
-        with col, st.container(key=f"plan_{plan['id']}"):
-            st.html(plan_card(plan, t, colour))
-            label = t("plan_start") if plan["available"] else t("plan_soon")
-            if st.button(label, key=f"choose_{plan['id']}", type="primary" if plan["available"] else "secondary",
-                         disabled=not plan["available"], width="stretch"):
-                sign_in()
+    if len(plans) == 1:  # nothing to compare while everything is free
+        if st.button(t("plan_start"), key="sign_in_bottom", type="primary", icon=":material/login:"):
+            sign_in()
+    else:
+        for col, plan, colour in zip(st.columns(len(plans), gap="medium"), plans, PLAN_COLOURS):
+            with col, st.container(key=f"plan_{plan['id']}"):
+                st.html(plan_card(plan, t, colour))
+                if st.button(t("plan_start"), key=f"choose_{plan['id']}", type="primary", width="stretch"):
+                    sign_in()
     st.html(f'<p class="l-foot">{html.escape(t("land_note"))}</p>')

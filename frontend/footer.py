@@ -1,4 +1,4 @@
-"""Bottom of every page: language, contact, sources and what happens to the learner's data."""
+"""Bottom of every page: contact, sources and what happens to the learner's data."""
 
 from __future__ import annotations
 
@@ -46,7 +46,7 @@ def contact_html(t: Callable[..., str], email: str, publisher: str, host: str) -
     return "".join(f"<p>{r}</p>" for r in rows)
 
 
-def render(t: Callable[..., str], language_switch: Callable[[], None], public: bool, llm: str, email: str, publisher: str, host: str) -> None:
+def render(t: Callable[..., str], public: bool, llm: str, email: str, publisher: str, host: str) -> None:
     st.html(CSS)
     ai = AI_NAMES.get(llm)
     sent = t("foot_sent", ai=ai) if ai else t("foot_sent_model")
@@ -58,5 +58,3 @@ def render(t: Callable[..., str], language_switch: Callable[[], None], public: b
         _details(t("foot_sources"), "<ul>" + "".join(
             f'<li><a href="{url}" target="_blank" rel="noopener">{html.escape(t(key + "_name"))}</a> {html.escape(t(key))}</li>' for url, key in SOURCES) + "</ul>")
         _details(t("foot_data"), "".join(f"<p>{html.escape(r)}</p>" for r in [*data, t("foot_limits")]))
-        st.space("stretch")
-        language_switch()

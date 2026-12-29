@@ -1,6 +1,7 @@
 """The gallery every visitor sees, and the bank of paintings administrators work from."""
 
 import io
+from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException
 from fastapi.responses import Response
@@ -13,6 +14,8 @@ from backend.services import bank, gallery, storage
 
 router = APIRouter(dependencies=[Depends(require_api_token)])
 
+Language = Literal["en", "fr"]  # of the reader
+
 
 def preview(path) -> Response:
     """A light picture for the cards."""
@@ -24,9 +27,9 @@ def preview(path) -> Response:
 
 
 @router.get("/catalogue", response_model=list[gallery.CatalogueEntry], tags=["gallery"])
-def list_catalogue(account: Account | None = Depends(optional_account)) -> list[gallery.CatalogueEntry]:
+def list_catalogue(lang: Language | None = None, account: Account | None = Depends(optional_account)) -> list[gallery.CatalogueEntry]:
     """Published tutorials. Open to visitors who have not signed in: these are the cards of the landing page."""
-    return gallery.catalogue(account)
+    return gallery.catalogue(account, lang)
 
 
 @router.get("/catalogue/{course_id}/image", tags=["gallery"])

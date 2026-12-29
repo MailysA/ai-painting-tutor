@@ -114,6 +114,8 @@ class Course(BaseModel):
         default_factory=dict,
         description="Which models wrote this course (llm, reconstruction, num_stages), to compare them")
     published: Published | None = Field(None, description="Set while the tutorial is in the gallery")
+    translations: dict[str, dict[str, str]] = Field(
+        default_factory=dict, description="Other languages: {'en': {text as written: English text}}; never sent to the pages")
     reuse_pictures: bool = Field(True, description="Take the steps' pictures of an earlier tutorial of the same artwork")
     reconstruction_disclaimer: str = (
         "The intermediate images show a plausible way to build up this painting. "
