@@ -389,16 +389,14 @@ with st.sidebar:
     courses = [c for c in api("GET", "/courses") if c["status"] == "done"][:12]
     with st.container(key="history", gap=None):
         st.caption(t("my_courses") if courses else t("no_courses"))
-        rules = []
         for c in courses:
             key = f"open_{c['id']}"
-            rules.append(f'.st-key-{key} button::before {{ background-image: url("{thumbnail(c["id"], ss.account["id"] if ss.account else None)}"); }}')
-            if c["id"] == ss.course_id and ss.page == "course":
-                rules.append(f".st-key-{key} button {{ background: #F1E8D8; font-weight: 600; }}")
             draft = f"{t('draft')} · " if ss.account and c["owner"] and not c["published"] else ""
             if st.button(draft + course_title(c), key=key, type="tertiary", width="stretch"):
                 open_course(c)
-        st.html(f"<style>{' '.join(rules)}</style>")
+        current = f"open_{ss.course_id}" if ss.page == "course" else "none"
+        st.html(f"<style>.st-key-{current} button {{ background: #F1E8D8; font-weight: 600; }}</style>")
+        history_pictures = st.empty()  # filled once the page itself is shown
     if ss.account:
         if st.button(t("account"), icon=":material/person:", type="tertiary"):
             go("account")
@@ -446,7 +444,10 @@ def paints_button() -> None:
 
 
 def page_home() -> None:
-    page_gallery() if ss.account else page_create()
+    if ss.account:  # not a one-line "x if y else z": Streamlit would print its value, None
+        page_gallery()
+    else:
+        page_create()
 
 
 def page_gallery() -> None:
@@ -740,8 +741,10 @@ def mix_card(m: dict) -> None:
 
 def course_pdf(course_id: str):
     """Deferred download: the PDF is only built when the button is clicked."""
+    headers = account_headers()  # read now: the click runs build() outside the visitor's session
+
     def build() -> bytes:
-        r = httpx.get(f"{API_URL}/courses/{course_id}/export.pdf", timeout=120, headers=account_headers())
+        r = httpx.get(f"{API_URL}/courses/{course_id}/export.pdf", timeout=120, headers=headers)
         r.raise_for_status()
         return r.content
     return build
@@ -923,3 +926,9 @@ with body.container():
     {"home": page_home, "materials": page_materials, "course": page_course, "account": page_account,
      "create": page_create, "paints": page_paints}[ss.page]()
 page_footer()
+
+# Last, because each one can take a second on a server that has just started: the page never waits for them.
+rules = []
+for c in courses:
+    rules.append(f'.st-key-open_{c["id"]} button::before {{ background-image: url("{thumbnail(c["id"], ss.account["id"] if ss.account else None)}"); }}')
+    history_pictures.html(f"<style>{' '.join(rules)}</style>")
