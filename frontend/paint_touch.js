@@ -1,9 +1,9 @@
-// Runs in the page itself (st.html with JavaScript). Two things: a splash of thick paint wherever the
-// mouse is pressed, and the position of the mouse sent to the running-paint scene, which lets clicks
+// Runs in the page itself (st.html with JavaScript). Two things: a small splash of thick paint wherever
+// the background is clicked or tapped (never while scrolling), and the position of the mouse sent to the running-paint scene, which lets clicks
 // through and so cannot see the mouse by itself. window.paintColours is set by each page,
 // and window.paintSplash is false where the learner is following a tutorial.
 (() => {
-  const VERSION = 3;
+  const VERSION = 4;
   if (window.paintTouch === VERSION) return;   // Streamlit runs this again at every update
   window.paintTouch = VERSION;
   const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -25,6 +25,7 @@
   if (still) return;
   // Each splash is a set of rounded, tapering strokes melted into one another, lit like the running paint.
   const LIFE = 2800, FADE = 700, W = 400, H = 520, CX = W / 2, CY = 180, MAX = 48;
+  const SIZE = .2;   // drawn large, shown small: a splash is about 50 px wide
   const dpr = Math.min(devicePixelRatio || 1, 2), sharp = Math.min(dpr, 1.5);
   const canvas = document.createElement("canvas"), scene = document.createElement("canvas");
   Object.assign(scene, { width: W * sharp, height: H * sharp });
@@ -142,8 +143,8 @@ void main() {
       const t = Math.max(0, now - s.born);
       render(s, t);
       ctx.globalAlpha = Math.min(1, (LIFE - t) / FADE);
-      ctx.shadowColor = "rgba(23,25,58,.35)"; ctx.shadowOffsetX = 3 * dpr; ctx.shadowOffsetY = 6 * dpr; ctx.shadowBlur = 9 * dpr;
-      ctx.drawImage(scene, s.x - CX, s.y - CY, W, H);
+      ctx.shadowColor = "rgba(23,25,58,.35)"; ctx.shadowOffsetX = dpr; ctx.shadowOffsetY = 2 * dpr; ctx.shadowBlur = 3 * dpr; ctx.imageSmoothingQuality = "high";
+      ctx.drawImage(scene, s.x - CX * SIZE, s.y - CY * SIZE, W * SIZE, H * SIZE);
       ctx.shadowColor = "transparent"; ctx.globalAlpha = 1;
     }
     running = splashes.length > 0;
@@ -165,12 +166,22 @@ void main() {
     return true;
   }
 
+  // A real click or tap: short, in place, one finger, and the page is not scrolling.
+  let press = null, scrolled = -1e9;
+  const quiet = { capture: true, passive: true };
+  addEventListener("scroll", () => { press = null; scrolled = performance.now(); }, quiet);
+  addEventListener("pointercancel", () => { press = null; }, quiet);   // the finger started a scroll or a zoom
   addEventListener("pointerdown", e => {
-    if (e.button) return;                       // main button only
+    const now = performance.now();              // a finger that stops a moving page is not a tap either
+    press = e.isPrimary && !e.button && now - scrolled > 200 ? { x: e.clientX, y: e.clientY, at: now } : null;
+  }, quiet);
+  addEventListener("pointerup", e => {
+    const p = press; press = null;
+    if (!p || !e.isPrimary || performance.now() - p.at > 500 || Math.hypot(e.clientX - p.x, e.clientY - p.y) > 8) return;
     tell(e, true);
     if (window.paintSplash === false || !onBackground(e)) return;
     splashes.push(makeSplash(e.clientX, e.clientY));
     if (splashes.length > 7) splashes.shift();
     if (!running) { running = true; requestAnimationFrame(frame); }
-  }, { capture: true, passive: true });
+  }, quiet);
 })();
