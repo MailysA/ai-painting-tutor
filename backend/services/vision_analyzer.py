@@ -5,6 +5,7 @@ from __future__ import annotations
 import io
 import json
 import logging
+from math import hypot
 from pathlib import Path
 
 from PIL import Image
@@ -55,14 +56,15 @@ def measure_colors(image_path: Path, k: int = 8, min_coverage: float = 0.03, lan
 
 
 ACCENT_DISTANCE = 14.0  # how different (see mix_model.lab_distance) from every dominant colour a pixel must be
-ACCENT_MIN_COVERAGE = 0.002
+VIVID_DISTANCE = 9.0  # enough for a pixel more colourful than every dominant colour: a red roof, the sun
+ACCENT_MIN_COVERAGE = 0.001
 
 
 def _accent_colors(image_path: Path, dominant: list[DominantColor], lang: str, limit: int = 3) -> list[DominantColor]:
     """Small areas whose colour is far from every dominant one: the skin of two swimmers in a blue
-    sea covers 1 % of the canvas, yet the painter needs its mix."""
+    sea covers 1 % of the canvas, yet the painter needs its mix. The more a colour differs, the less it has to cover."""
     img = Image.open(image_path).convert("RGB")
-    img.thumbnail((320, 320))
+    img.thumbnail((480, 480))
     w, h = img.size
     raw = img.tobytes()
     known = [mix_model.hex_to_oklab(c.hex) for c in dominant]
@@ -72,20 +74,26 @@ def _accent_colors(image_path: Path, dominant: list[DominantColor], lang: str, l
         groups.setdefault((raw[3 * i] >> 4, raw[3 * i + 1] >> 4, raw[3 * i + 2] >> 4), []).append(i)
     labs = {g: mix_model.hex_to_oklab("#{:02X}{:02X}{:02X}".format(*(v * 16 + 8 for v in g))) for g in groups}
     distance = mix_model.lab_distance
+    most_vivid = max((hypot(a, b) for _, a, b in known), default=0.0)
+    needed = {g: VIVID_DISTANCE if hypot(*lab[1:]) > most_vivid else ACCENT_DISTANCE for g, lab in labs.items()}
 
     accents: list[DominantColor] = []
     while known and len(accents) < limit:
-        far = [g for g in groups if min(distance(labs[g], k) for k in known) > ACCENT_DISTANCE]
+        gap = {g: min(distance(labs[g], k) for k in known) for g in groups}
+        far = [g for g in groups if gap[g] > needed[g]]
         if not far:
             break
-        # The colour with the most similar pixels around it.
-        near = {g: [o for o in far if distance(labs[g], labs[o]) <= ACCENT_DISTANCE] for g in far}
-        best = max(far, key=lambda g: (sum(len(groups[o]) for o in near[g]), g))
+        weight = {g: len(groups[g]) * gap[g] ** 3 for g in far}
+        near = {g: [o for o in far if distance(labs[g], labs[o]) <= VIVID_DISTANCE] for g in far}
+        best = max(far, key=lambda g: (sum(weight[o] for o in near[g]), g))
         pixels = [i for o in near[best] for i in groups[o]]
         coverage = len(pixels) / (w * h)
         if coverage < ACCENT_MIN_COVERAGE:
             break
-        hex_ = "#{:02X}{:02X}{:02X}".format(*(round(sum(raw[3 * i + c] for i in pixels) / len(pixels)) for c in range(3)))
+        # Weighted too: the edges of a small shape are blurred with what surrounds it.
+        total = sum(weight[o] for o in near[best])
+        hex_ = "#{:02X}{:02X}{:02X}".format(*(
+            round(sum(weight[o] * sum(raw[3 * i + c] for i in groups[o]) / len(groups[o]) for o in near[best]) / total) for c in range(3)))
         shares = [sum(1 for i in pixels if min(2, i // w * 3 // h) == j) / len(pixels) for j in range(3)]
         top = max(range(3), key=lambda j: shares[j])
         accents.append(DominantColor(hex=hex_, name=plain_name(hex_, lang), coverage=round(coverage, 3),

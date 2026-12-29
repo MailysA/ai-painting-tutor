@@ -28,6 +28,22 @@ def test_small_subject_gets_its_colour(tmp_path):
     assert accents[0].coverage == pytest.approx(0.01, abs=0.003)
 
 
+def test_a_tiny_vivid_colour_is_kept(tmp_path):
+    """The sun in an orange sky, the red roofs of a green coast: far less than 1 % of the canvas."""
+    sky = [tuple(int(a + (b - a) * y / 399) for a, b in zip((109, 64, 14), (148, 59, 4))) for y in range(400) for _ in range(400)]
+    img = Image.new("RGB", (400, 400))
+    img.putdata(sky)
+    assert not [c for c in _measured(img, tmp_path) if c.coverage < 0.03]  # nothing small to find yet
+    img.paste((200, 50, 10), (190, 190, 214, 214))
+    accents = [c for c in _measured(img, tmp_path) if c.coverage < 0.03]
+    assert len(accents) == 1 and accents[0].hex.startswith("#C")
+
+
+def _measured(img, tmp_path):
+    img.save(tmp_path / "v.png")
+    return vision_analyzer.measure_colors(tmp_path / "v.png")
+
+
 def test_sunset_regions(tmp_path):
     from tests.conftest import make_sunset
 
