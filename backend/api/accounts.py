@@ -23,6 +23,8 @@ def sign_in(who: SignIn) -> SignedInAccount:
     """Called by the frontend once the provider has confirmed who the visitor is."""
     if get_settings().app_mode == "local":
         raise HTTPException(409, "There are no accounts in local mode.")
+    if not accounts.is_invited(who):  # nothing is recorded about them
+        raise HTTPException(403, "This address is not invited.")
     return _signed_in(accounts.sign_in(who))
 
 

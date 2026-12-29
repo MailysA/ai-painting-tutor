@@ -18,7 +18,7 @@ def isolated_settings(tmp_path, monkeypatch):
     monkeypatch.setenv("INVERSE_PAINTING_PROVIDER", "mock")
     # Never let a developer's .env (real Pod URL, real keys) leak into tests.
     for var in ("INVERSE_PAINTING_URL", "INVERSE_PAINTING_API_KEY", "ANTHROPIC_API_KEY", "OPENAI_API_KEY",
-                "SUPABASE_URL", "SUPABASE_SECRET_KEY"):
+                "SUPABASE_URL", "SUPABASE_SECRET_KEY", "ALLOWED_EMAILS"):
         monkeypatch.setenv(var, "")
     monkeypatch.setenv("API_ACCESS_TOKEN", "test-api-token")
     # TEST_DATABASE_URL: runs the same tests on a throwaway PostgreSQL, emptied before each one.

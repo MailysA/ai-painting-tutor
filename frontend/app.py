@@ -344,9 +344,16 @@ if (app_mode() == "public" and not signed_in()) or (app_mode() == "local" and "v
     page_footer()
     st.stop()
 if app_mode() == "public" and not ss.account:
-    ss.account = api("POST", "/account", json={"issuer": st.user["iss"], "subject": st.user["sub"],
-                                                "email": st.user.get("email") or "",
-                                                "email_verified": st.user.get("email_verified") is True, "name": st.user.get("name") or ""})
+    who = {"issuer": st.user["iss"], "subject": st.user["sub"], "email": st.user.get("email") or "",
+           "email_verified": st.user.get("email_verified") is True, "name": st.user.get("name") or ""}
+    if httpx.post(f"{API_URL}/account", json=who, timeout=60, headers=API_HEADERS).status_code == 403:
+        st.title(t("not_invited"))
+        st.markdown(t("not_invited_help", email=html.escape(who["email"])))
+        if st.button(t("sign_out"), icon=":material/logout:"):
+            st.logout()
+        page_footer()
+        st.stop()
+    ss.account = api("POST", "/account", json=who)
 
 # --------------------------------------------------------------------------- sidebar
 

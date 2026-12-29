@@ -88,9 +88,12 @@ def current_account(x_account_id: str = Header(default="")) -> Account | None:
     if get_settings().app_mode == "local":
         return None
     try:
-        return accounts.get(x_account_id)
+        account = accounts.get(x_account_id)
     except storage.NotFoundError:
         raise HTTPException(401, "Please sign in.")
+    if not accounts.is_invited(account):  # removed from the list since
+        raise HTTPException(403, "This address is not invited.")
+    return account
 
 
 def optional_account(x_account_id: str = Header(default="")) -> Account | None:

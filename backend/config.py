@@ -32,6 +32,8 @@ class Settings(BaseSettings):
     # gallery; only administrators create and publish them.
     app_mode: Literal["local", "public"] = "local"
     admin_emails: str = ""  # Google addresses of the administrators, separated by commas
+    # Who may sign in: Google addresses separated by commas (administrators always can). Empty or "*": everyone.
+    allowed_emails: str = ""
     global_daily_course_limit: int = Field(default=20, ge=0)  # tutorials the administrators can start per day
     quota_timezone: str = "Europe/Paris"  # days change at midnight there
 
@@ -54,6 +56,19 @@ class Settings(BaseSettings):
     inverse_painting_poll_interval_s: float = 5.0
     inverse_painting_job_timeout_s: float = 900.0
     inverse_painting_max_retries: int = 3
+
+
+def refuse_unsafe_hosting(s: Settings) -> None:
+    """Online, a forgotten setting must stop the app rather than open it to everyone (local mode has no sign-in
+    and makes every visitor an administrator) or lose the learners' records with the container's disk."""
+    problems = [text for wrong, text in (
+        (s.app_mode != "public", "APP_MODE must be public"),
+        (not s.allowed_emails.strip(), "ALLOWED_EMAILS must list the invited addresses, or be * to open the site to everyone"),
+        (not s.database_url, "DATABASE_URL is missing"),
+        (not (s.supabase_url and s.supabase_secret_key), "SUPABASE_URL or SUPABASE_SECRET_KEY is missing"),
+    ) if wrong]
+    if problems:
+        raise RuntimeError("Unsafe online configuration: " + "; ".join(problems))
 
 
 @lru_cache

@@ -18,4 +18,7 @@ COPY backend backend
 COPY frontend frontend
 COPY knowledge knowledge
 COPY prompts prompts
+COPY .streamlit/config.toml .streamlit/config.toml
+COPY deploy/start.sh deploy/start.sh
 USER app
+CMD ["bash", "deploy/start.sh"]

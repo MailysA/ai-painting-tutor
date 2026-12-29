@@ -83,6 +83,9 @@ STRINGS: dict[str, dict[str, str]] = {
     "plan_current": {"en": "Your plan", "fr": "Votre formule"},
     # account
     "account": {"en": "My account", "fr": "Mon compte"},
+    "not_invited": {"en": "The studio is not open to everyone yet", "fr": "L’atelier n’est pas encore ouvert à tous"},
+    "not_invited_help": {"en": "We are testing it with a few painters. The address {email} is not on the list: sign out to try another one.",
+                         "fr": "Nous le testons avec quelques peintres. L’adresse {email} n’est pas sur la liste : déconnectez-vous pour en essayer une autre."},
     "sign_out": {"en": "Sign out", "fr": "Se déconnecter"},
     "delete_title": {"en": "Delete my account", "fr": "Supprimer mon compte"},
     "delete_confirm": {"en": "Erase everything", "fr": "Tout effacer"},

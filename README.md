@@ -14,7 +14,7 @@ See [CLAUDE.md](CLAUDE.md) for product scope and decisions.
 | GitHub | Code, tests, security checks | [Repository](https://github.com/MailysA/ai-painting-tutor) · [Pull requests](https://github.com/MailysA/ai-painting-tutor/pulls) · [Actions](https://github.com/MailysA/ai-painting-tutor/actions) · [Docker images](https://github.com/MailysA/ai-painting-tutor/pkgs/container/ai-painting-tutor) |
 | Modal | Runs Inverse Painting on a GPU (in use) | [App](https://modal.com/apps/mailysa/main/deployed/inverse-painting) · [Usage and spending limit](https://modal.com/settings/mailysa/usage) |
 | Supabase | Database (in use) and pictures (private bucket) | [Project](https://supabase.com/dashboard/project/mfnjzxftgzqwdowvqfiu) |
-| Google Cloud | Google sign-in | [OAuth clients](https://console.cloud.google.com/auth/clients) |
+| Google Cloud | Google sign-in, and the site once online | [OAuth clients](https://console.cloud.google.com/auth/clients) · [Cloud Run](https://console.cloud.google.com/run) · [Billing](https://console.cloud.google.com/billing) |
 | OpenAI | Writes the tutorials (`LLM_PROVIDER=openai`) | [Usage](https://platform.openai.com/usage) · [API keys](https://platform.openai.com/api-keys) |
 | Claude | Alternative to OpenAI | [Console](https://platform.claude.com/) |
 
@@ -160,6 +160,15 @@ yourself, not your RunPod account key.
 
 The backend API requires `API_ACCESS_TOKEN`; the Streamlit frontend reads it from the environment
 or local `.env` file and sends it as a bearer token. Use HTTPS for a remotely hosted backend.
+
+## Going online (Google Cloud Run)
+
+[docs/mise-en-ligne.md](docs/mise-en-ligne.md) (in French) is the step-by-step guide. `deploy/cloud_run.py` shows the plan, and deploys with
+`--go`. One container runs both parts: only the Streamlit site is reachable, the API stays inside (`deploy/start.sh`). On Cloud Run the app
+refuses to start unless `APP_MODE=public`, `ALLOWED_EMAILS` (the invited addresses, or `*` for everyone), the database and the picture
+storage are set. The site has no administrator and no AI key: tutorials are made on your computer and appear once published.
+
+**Backup**: `python -m scripts.backup` copies the database and the new pictures to `data/backup/`. Restoring is explained in the script.
 
 ## Accounts, gallery and administrators
 

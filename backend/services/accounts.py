@@ -56,10 +56,20 @@ def sign_in(who: SignIn) -> Account:
         return account
 
 
-def is_admin(account: Account) -> bool:
-    """Administrators are named by email (ADMIN_EMAILS), only if the provider vouches for the address."""
-    allowed = {e.strip().lower() for e in get_settings().admin_emails.split(",") if e.strip()}
-    return account.email_verified and account.email.strip().lower() in allowed
+def _listed(who: Account | SignIn, emails: str) -> bool:
+    """An address counts only if the provider vouches for it."""
+    return who.email_verified and who.email.strip().lower() in {e.strip().lower() for e in emails.split(",") if e.strip()}
+
+
+def is_admin(account: Account | SignIn) -> bool:
+    """Administrators are named by email (ADMIN_EMAILS)."""
+    return _listed(account, get_settings().admin_emails)
+
+
+def is_invited(account: Account | SignIn) -> bool:
+    """During a private test, only the addresses of ALLOWED_EMAILS can come in."""
+    allowed = get_settings().allowed_emails.strip()
+    return allowed in ("", "*") or _listed(account, allowed) or is_admin(account)
 
 
 def set_paints(account: Account, pigment_ids: list[str]) -> Account:

@@ -1,14 +1,18 @@
 import logging
+import os
 
 from fastapi import Depends, FastAPI
 
 from backend.api import accounts, artwork, courses, gallery
-from backend.config import get_settings
+from backend.config import get_settings, refuse_unsafe_hosting
 from backend.schemas.materials import DEFAULT_PIGMENT_IDS, Brush, Pigment
 from backend.services import knowledge
 from backend.security import RequestBodyLimitMiddleware, require_api_token
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
+
+if os.environ.get("K_SERVICE"):  # set by Google Cloud Run
+    refuse_unsafe_hosting(get_settings())
 
 app = FastAPI(title="AI Painting Tutor", version="0.1.0")
 app.add_middleware(RequestBodyLimitMiddleware, max_bytes=22 * 1024 * 1024)
