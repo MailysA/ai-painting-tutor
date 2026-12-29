@@ -1,3 +1,4 @@
+import os
 from pathlib import Path
 
 import pytest
@@ -10,14 +11,24 @@ from backend.config import get_settings
 def isolated_settings(tmp_path, monkeypatch):
     """Every test uses mock providers and a temporary data dir."""
     monkeypatch.setenv("DATA_DIR", str(tmp_path / "data"))
+    monkeypatch.setenv("APP_MODE", "local")
+    monkeypatch.setenv("BANK_DIR", str(tmp_path / "bank"))
+    monkeypatch.setenv("ADMIN_EMAILS", "Ana@example.org , other@example.org")
     monkeypatch.setenv("LLM_PROVIDER", "mock")
     monkeypatch.setenv("INVERSE_PAINTING_PROVIDER", "mock")
-    monkeypatch.setenv("INVERSE_PAINTING_NUM_STAGES", "6")
     # Never let a developer's .env (real Pod URL, real keys) leak into tests.
     for var in ("INVERSE_PAINTING_URL", "INVERSE_PAINTING_API_KEY", "ANTHROPIC_API_KEY", "OPENAI_API_KEY"):
         monkeypatch.setenv(var, "")
     monkeypatch.setenv("API_ACCESS_TOKEN", "test-api-token")
+    # TEST_DATABASE_URL: runs the same tests on a throwaway PostgreSQL, emptied before each one.
+    test_db = os.environ.get("TEST_DATABASE_URL", "")
+    monkeypatch.setenv("DATABASE_URL", test_db)
     get_settings.cache_clear()
+    if test_db:
+        from backend.services.store import store
+
+        with store().pool.connection() as c:
+            c.execute("truncate app.documents")
     yield
     get_settings.cache_clear()
 

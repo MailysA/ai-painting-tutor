@@ -139,3 +139,9 @@ def test_stale_french_course_is_rewritten(tmp_path):
     fr = client.post(f"/courses/{c['id']}/language", json={"language": "fr"}).json()
     assert "hors ligne" in fr["analysis"]["subject"]
     assert not ENGLISH.search(fr["steps"][1]["instructions"][-1])
+
+
+def test_every_technique_has_a_waiting_tip():
+    from backend.services.texts import tr
+    for tid in knowledge.methods()["techniques"]:
+        assert tr(f"wait_{tid}", "fr") and tr(f"wait_{tid}", "en")

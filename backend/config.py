@@ -4,6 +4,7 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Literal
 
+from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
@@ -14,12 +15,22 @@ class Settings(BaseSettings):
 
     # Storage
     data_dir: Path = PROJECT_ROOT / "data"
+    # Records in PostgreSQL (Supabase) instead of JSON files. Holds a password: only in .env.
+    database_url: str | None = None
     knowledge_dir: Path = PROJECT_ROOT / "knowledge"
     prompts_dir: Path = PROJECT_ROOT / "prompts"
+    bank_dir: Path = PROJECT_ROOT / "data" / "bank"  # public-domain landscapes (python -m scripts.met_bank)
 
     # Required shared secret for the backend API. Generate with `python -c
     # "import secrets; print(secrets.token_urlsafe(32))"` and keep it out of source control.
     api_access_token: str | None = None
+
+    # local: your own computer, no account, no limit. public: visitors sign in and choose a tutorial in the
+    # gallery; only administrators create and publish them.
+    app_mode: Literal["local", "public"] = "local"
+    admin_emails: str = ""  # Google addresses of the administrators, separated by commas
+    global_daily_course_limit: int = Field(default=20, ge=0)  # tutorials the administrators can start per day
+    quota_timezone: str = "Europe/Paris"  # days change at midnight there
 
     # Multimodal LLM (artwork analysis + course writing)
     llm_provider: Literal["mock", "claude", "openai"] = "mock"
@@ -28,7 +39,7 @@ class Settings(BaseSettings):
     claude_model: str = "claude-sonnet-5-5"
     openai_model: str = "gpt-4o"
     llm_timeout_s: float = 180.0
-    llm_max_tokens: int = 16000
+    llm_max_tokens: int = 24000
 
     # Inverse Painting (remote RunPod service or local mock)
     inverse_painting_provider: Literal["mock", "runpod"] = "mock"
@@ -40,7 +51,6 @@ class Settings(BaseSettings):
     inverse_painting_poll_interval_s: float = 5.0
     inverse_painting_job_timeout_s: float = 900.0
     inverse_painting_max_retries: int = 3
-    inverse_painting_num_stages: int = 10
 
 
 @lru_cache

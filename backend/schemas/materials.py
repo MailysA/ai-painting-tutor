@@ -41,6 +41,8 @@ class Pigment(BaseModel):
     family: str
     typical_pigments: list[str]
     display_hex: str  # UI only — never a mixing formula
+    masstone_hex: str = Field(pattern=r"^#[0-9A-F]{6}$", description="Typical look, pure from the tube")
+    tint_hex: str = Field(pattern=r"^#[0-9A-F]{6}$", description="Typical look, 1 part in 10 parts of titanium white")
     opacity: str
     temperature: str
     tinting_strength: str

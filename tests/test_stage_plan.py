@@ -2,6 +2,7 @@
 
 from pathlib import Path
 
+import numpy as np
 from PIL import Image, ImageDraw
 
 from backend.schemas.materials import Materials
@@ -55,6 +56,24 @@ def test_sketch_is_a_light_drawing(tmp_path):
     assert sum(img.getdata()) / (W * H) > 200  # mostly paper
 
 
+def test_sketch_keeps_the_shapes_and_drops_the_brush_strokes(tmp_path):
+    rng = np.random.default_rng(0)
+    a = np.full((320, 480, 3), (120, 160, 220), np.uint8)
+    a[180:] = (60, 120, 50)  # one horizon
+    for y, x in zip(rng.integers(0, 310, 400), rng.integers(0, 470, 400), strict=True):
+        a[y:y + 2, x:x + 9] = np.clip(a[y, x].astype(int) + 45, 0, 255)  # and 400 strokes
+    Image.fromarray(a).save(tmp_path / "p.png")
+    out = np.asarray(Image.open(stage_plan.sketch_image(tmp_path / "p.png", (480, 320), tmp_path / "s.png")).convert("L"))
+    dark = out < 200
+    assert dark[172:189].any(axis=0).mean() > 0.8  # the horizon runs across the sheet
+    assert dark[:165].mean() < 0.004 and dark[195:].mean() < 0.004
+
+
+def test_sketch_of_a_plain_picture_is_a_blank_sheet(tmp_path):
+    Image.new("RGB", (300, 200), "navy").save(tmp_path / "p.png")
+    assert Image.open(stage_plan.sketch_image(tmp_path / "p.png", (300, 200), tmp_path / "s.png")).convert("L").getextrema()[0] > 240
+
+
 def _course(tmp_path, lang="en", **materials):
     stages = _stages(tmp_path)
     m = Materials(language=lang, **materials)
@@ -102,3 +121,99 @@ def test_llm_must_write_one_step_per_picture(tmp_path):
     steps, msg = course_generator.generate_steps(analysis, m, palette, 4, llm, regions=regions)
     assert llm.calls == 2 and msg == ""
     assert [s.stage_position for s in steps] == [-1, 0, 1, 3]
+
+
+def _pictures(tmp_path, stray):
+    """Half painted, then nearly done and done, both with a stray patch."""
+    ref = Image.new("RGB", (400, 300), (110, 150, 180))
+    ref.save(tmp_path / "ref.png")
+    paths = []
+    for i, covered in enumerate((150, 300, 300)):
+        img = Image.new("RGB", (400, 300), (240, 240, 240))
+        img.paste((112, 148, 176), (0, 0, 400, covered))
+        if i:
+            img.paste((20, 10, 10), (100, 60, 100 + stray, 60 + stray))
+        paths.append(tmp_path / f"stage_{i:02d}.png")
+        img.save(paths[-1])
+    return paths, tmp_path / "ref.png"
+
+
+def test_a_stray_patch_is_repaired_only_on_the_last_pictures(tmp_path):
+    paths, ref = _pictures(tmp_path, 40)
+    first = paths[0].read_bytes()
+    assert stage_plan.repair_late_pictures(paths, ref) == 2
+    assert paths[0].read_bytes() == first and not (tmp_path / "raw_stage_00.png").exists()
+    for p in paths[1:]:
+        assert Image.open(p).getpixel((120, 80))[2] > 150 and Image.open(p.with_name(f"raw_{p.name}")).getpixel((120, 80)) == (20, 10, 10)
+
+
+def test_a_painting_that_is_wrong_everywhere_or_right_is_left_alone(tmp_path):
+    for stray in (0, 200):
+        paths, ref = _pictures(tmp_path, stray)
+        assert stage_plan.repair_late_pictures(paths, ref) == 0
+
+
+def test_bare_canvas_is_measured(tmp_path):
+    paths, ref = _pictures(tmp_path, 0)
+    assert 0.45 < stage_plan.bare_share(paths[0], ref) < 0.55 and stage_plan.bare_share(paths[-1], ref) == 0
+
+
+def test_thin_stray_marks_are_repaired_on_the_picture_that_has_them(tmp_path):
+    paths, ref = _pictures(tmp_path, 0)
+    with Image.open(paths[1]) as img:
+        marked = img.copy()
+    ImageDraw.Draw(marked).line((100, 60, 220, 160), fill=(10, 10, 10), width=6)
+    marked.save(paths[1])
+    assert stage_plan.repair_late_pictures(paths, ref) == 1
+    assert Image.open(paths[1]).getpixel((160, 110))[2] > 150 and not (tmp_path / "raw_stage_02.png").exists()
+
+
+def _bands(tmp_path, tops):
+    """A canvas painted from the top: one picture per height reached (0-300)."""
+    paths = []
+    for i, top in enumerate(tops):
+        img = Image.new("RGB", (400, 300), (240, 240, 240))
+        img.paste((60, 90, 140), (0, 0, 400, top))
+        paths.append(tmp_path / f"f{i:02d}.png")
+        img.save(paths[-1])
+    return paths
+
+
+def test_pictures_are_chosen_by_what_they_change(tmp_path):
+    # Many tiny changes, then nothing, then a large jump: evenly spaced picks would miss the strides.
+    tops = [10, 20, 30, 40, 50, 60, 70, 80, 90, 100, 100, 100, 100, 200, 300]
+    ends = stage_plan.choose_pictures(_bands(tmp_path, tops), [None] * len(tops), 4)
+    assert len(ends) == 4 and ends[-1] == 14 and 13 in ends
+    reached = [tops[e] for e in ends]
+    assert max(b - a for a, b in zip([0, *reached], reached, strict=False)) == 100
+
+
+def test_pictures_that_change_nothing_are_never_kept(tmp_path):
+    ends = stage_plan.choose_pictures(_bands(tmp_path, [100, 100, 200, 300, 300, 300]), [None] * 6, 14)
+    assert len(ends) == 3 and ends[-1] == 5
+    assert stage_plan.choose_pictures(_bands(tmp_path, [300]), [None], 14) == [0]
+
+
+def test_step_sheet_shows_every_picture(tmp_path):
+    import io
+
+    paths = _bands(tmp_path, [100, 200, 300])
+    regions = stage_plan.stage_regions(paths)
+    regions[1].parts = stage_plan.stage_regions(paths[1:])
+    img = Image.open(io.BytesIO(stage_plan.step_sheet(paths[-1], regions)))
+    assert img.width == 1560 and img.height > 500 and max(img.size) < 2100
+
+
+def test_pictures_that_go_backwards_are_left_out(tmp_path):
+    ref = _bands(tmp_path, [300])[0].rename(tmp_path / "ref.png")
+    paths = _bands(tmp_path, [100, 200, 150, 180, 250, 300, 290])
+    assert stage_plan.forward_pictures(paths, ref, at_least=3) == [0, 1, 4, 5]
+    assert stage_plan.forward_pictures(paths, ref) == list(range(7))  # too few left: keep everything
+
+
+def test_one_element_painted_in_several_goes_is_one_step(tmp_path):
+    tops = [30, 60, 90, 120, 150, 180, 210, 240, 270, 300]
+    labels = ["Sky", "sky", "Sky", "Hill", "Tree", "House", "Grass", "Path", "Water", "Boat"]
+    paths = _bands(tmp_path, tops)
+    assert stage_plan.choose_pictures(paths, labels, 12) == list(range(10))
+    assert stage_plan.choose_pictures(paths, labels, 12, same_element=3) == list(range(2, 10))

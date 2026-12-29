@@ -179,7 +179,7 @@ def check_steps(report: Report, course: Course, regions: list[StageRegion]) -> N
 
     # Decomposition
     n = len(steps)
-    report.add("decomposition", "Entre 8 et 12 étapes",
+    report.add("decomposition", f"Entre {course_generator.MIN_STEPS} et {course_generator.MAX_STEPS} étapes",
                course_generator.MIN_STEPS <= n <= course_generator.MAX_STEPS, f"{n} étapes")
     positions = [s.stage_position for s in steps if s.stage_position is not None]
     if positions:

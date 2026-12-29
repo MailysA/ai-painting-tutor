@@ -2,16 +2,17 @@
 
 from __future__ import annotations
 
+import json
 import logging
+import shutil
 from pathlib import Path
 
-from PIL import Image
+from PIL import Image, ImageChops
 
-from backend.config import get_settings
 from backend.schemas.artwork import ArtworkAnalysis
-from backend.schemas.course import Course, CourseStatus
+from backend.schemas.course import Course, CourseStatus, TechniquePreview
 from backend.schemas.materials import Materials
-from backend.services import color_engine, course_generator, stage_plan, storage, vision_analyzer
+from backend.services import color_engine, course_generator, difficulty, knowledge, stage_plan, storage, vision_analyzer
 from backend.services.inverse_painting import (
     InversePaintingError,
     MockInversePaintingProvider,
@@ -25,6 +26,10 @@ from backend.services.texts import tr
 log = logging.getLogger(__name__)
 
 CANVAS_LONG_SIDE_CM = 40
+ALL_PICTURES = 50  # everything the model paints: asking for fewer costs the same GPU time
+PARTS = "parts.json"  # its label of each picture between two steps
+PARTS_PER_STEP = 3
+PROMPTS = "prompts.json"  # the model's own label of each picture, beside the pictures
 
 
 def fit_canvas(artwork_id: str, materials: Materials) -> Materials:
@@ -42,25 +47,119 @@ def get_or_create_analysis(artwork_id: str, materials: Materials) -> ArtworkAnal
     materials = fit_canvas(artwork_id, materials)
     # Offline analyses are cheap and deterministic: always rebuild them so they follow the current
     # wording (older ones were English-only even when French was requested).
-    if rec.analysis is None or rec.analysis.language != materials.language or rec.analysis.source == "mock":
+    stale = rec.analysis is None or rec.analysis.language != materials.language or rec.analysis.source == "mock"
+    if stale:
         rec.analysis = vision_analyzer.analyze(storage.artwork_image_path(artwork_id), materials)
+        storage.update_artwork(rec)
+    elif rec.analysis.difficulty_score is None:
+        # Older AI analysis: add the 1-5 score without a new AI call, using its easy/medium/hard.
+        a = rec.analysis
+        diff = difficulty.estimate(storage.artwork_image_path(artwork_id), a.language, difficulty.LEGACY[a.difficulty])
+        rec.analysis = a.model_copy(update={"difficulty_score": diff})
         storage.update_artwork(rec)
     return rec.analysis
 
 
 def _reconstruct(image_path, out_dir, num_stages, lang: str = "en") -> tuple[ReconstructionResult, str]:
     try:
-        return get_inverse_painting_provider().reconstruct(image_path, out_dir, num_stages), ""
+        provider = get_inverse_painting_provider()
+        if isinstance(provider, MockInversePaintingProvider):
+            return provider.reconstruct(image_path, out_dir, num_stages), ""
+        return _keep_pictures(provider.reconstruct(image_path, out_dir / "all", ALL_PICTURES), out_dir, num_stages, image_path), ""
     except InversePaintingError as exc:
         log.error("Inverse Painting unavailable, using preview stages: %s", exc)
         msg = tr("st_recon_down", lang)
         return MockInversePaintingProvider().reconstruct(image_path, out_dir, num_stages), msg
 
 
+def _keep_pictures(recon: ReconstructionResult, out_dir: Path, count: int, reference: Path) -> ReconstructionResult:
+    """Removes the stray marks (they would pass for changes), then keeps the pictures worth a step, each with the labels and areas of those skipped before it. All of them stay
+    in all/ as light JPEG files, so that another choice needs no GPU."""
+    stage_plan.repair_late_pictures([s.image_path for s in recon.stages], reference)
+    useful = [recon.stages[i] for i in stage_plan.forward_pictures([s.image_path for s in recon.stages], reference)]
+    ends = stage_plan.choose_pictures([s.image_path for s in useful], [s.prompt for s in useful], count,
+                                      same_element=PARTS_PER_STEP)
+    kept, start, part_labels = [], 0, {}
+    for i, end in enumerate(ends):
+        group, start = useful[start:end + 1], end + 1
+        picture, mask = out_dir / f"stage_{i:02d}.png", None
+        shutil.copyfile(group[-1].image_path, picture)
+        inside = stage_plan.choose_pictures([s.image_path for s in group], [s.prompt for s in group], PARTS_PER_STEP,
+                                            before=kept[-1].image_path if kept else None)
+        for k, (first, last) in enumerate(zip([0, *(j + 1 for j in inside)], inside, strict=False)):
+            name = picture.name if last == len(group) - 1 else f"part_{i:02d}_{k}.png"
+            part_labels[name] = ", ".join(dict.fromkeys(s.prompt.strip() for s in group[first:last + 1] if s.prompt))
+            if name != picture.name:
+                shutil.copyfile(group[last].image_path, out_dir / name)
+        if masks := [s.mask_path for s in group if s.mask_path]:
+            with Image.open(masks[0]) as img:
+                area = img.convert("L")
+            for m in masks[1:]:
+                with Image.open(m) as img:
+                    area = ImageChops.lighter(area, img.convert("L"))
+            mask = out_dir / f"mask_{i:02d}.png"
+            area.save(mask)
+        labels = dict.fromkeys(s.prompt.strip() for s in group if s.prompt and s.prompt.strip())
+        kept.append(StageImage(index=i, image_path=picture, mask_path=mask, prompt=", ".join(labels) or None))
+    for i, s in enumerate(recon.stages):
+        raw = s.image_path.with_name(f"raw_{s.image_path.name}")
+        with Image.open(raw if raw.exists() else s.image_path) as img:
+            img.convert("RGB").save(s.image_path.with_name(f"{i:02d}.jpg"), quality=90)
+        for f in (raw, s.image_path, s.mask_path):
+            if f:
+                f.unlink(missing_ok=True)
+    storage.write_atomic(out_dir / PARTS, json.dumps(part_labels))
+    storage.write_atomic(out_dir / "all" / PROMPTS, json.dumps([s.prompt for s in recon.stages]))
+    return ReconstructionResult(source=recon.source, stages=kept)
+
+
+def _earlier_pictures(course: Course, out_dir: Path, count: int, reference: Path) -> ReconstructionResult | None:
+    """The pictures already reconstructed for the same artwork: writing the same painting for another level,
+    or with other paints, then costs no GPU time."""
+    earlier = storage.list_courses(owner=course.owner)
+    for old in sorted(earlier, key=lambda c: not (storage.course_dir(c.id) / "stages" / "all").exists()):
+        if (old.id == course.id or old.artwork_id != course.artwork_id or old.owner != course.owner
+                or old.status != CourseStatus.done or is_unfinished(old) or old.generated_by.get("reconstruction") != "inverse_painting"):
+            continue
+        source = storage.course_dir(old.id) / "stages"
+        if everything := sorted((source / "all").glob("*.jpg")):
+            labels, stages = json.loads((source / "all" / PROMPTS).read_text(encoding="utf-8")), []
+            (out_dir / "all").mkdir(parents=True, exist_ok=True)
+            for i, f in enumerate(everything):
+                with Image.open(f) as img:
+                    img.save(picture := out_dir / "all" / f"stage_{i:02d}.png")
+                stages.append(StageImage(index=i, image_path=picture, prompt=labels[i]))
+            return _keep_pictures(ReconstructionResult(source="inverse_painting", stages=stages), out_dir, count, reference)
+        if not (files := [f for name in ("stage_*.png", "mask_*.png", "part_*.png", PARTS) for f in source.glob(name)]):
+            continue
+        out_dir.mkdir(parents=True, exist_ok=True)
+        for f in files:
+            shutil.copyfile(f, out_dir / f.name)
+        prompts = {s.stage_position: s.stage_prompt for s in old.steps}
+        if (source / PROMPTS).exists():
+            prompts = {int(k): v for k, v in json.loads((source / PROMPTS).read_text(encoding="utf-8")).items()}
+        stage_plan.repair_late_pictures(sorted(out_dir.glob("stage_*.png")), reference)
+        return ReconstructionResult(source="inverse_painting", stages=_stages_on_disk(out_dir, prompts))
+    return None
+
+
+def is_unfinished(course: Course) -> bool:
+    """The last reconstructed picture leaves a part of the canvas bare."""
+    pictures = sorted((storage.course_dir(course.id) / "stages").glob("stage_*.png"))
+    return bool(pictures) and stage_plan.bare_share(pictures[-1], storage.artwork_image_path(course.artwork_id)) > 0.01
+
+
 def _regions(stages: list[StageImage]) -> list[stage_plan.StageRegion]:
     try:
-        return stage_plan.stage_regions([s.image_path for s in stages], [s.mask_path for s in stages],
-                                        [s.prompt for s in stages])
+        regions = stage_plan.stage_regions([s.image_path for s in stages], [s.mask_path for s in stages],
+                                           [s.prompt for s in stages])
+        for r in regions:
+            pictures, record = stage_plan.parts_of(r.image), r.image.with_name(PARTS)
+            labels = json.loads(record.read_text(encoding="utf-8")) if record.exists() else {}
+            parts = stage_plan.stage_regions(pictures, labels=[labels.get(p.name) for p in pictures],
+                                             before=stages[r.position - 1].image_path if r.position else None)
+            r.parts = parts if len(parts) > 1 else []
+        return regions
     except OSError:
         log.exception("Could not analyse the reconstructed pictures; using the generic plan")
         return []
@@ -84,9 +183,15 @@ def _attach_pictures(steps: list, stages: list[StageImage], base: Path, source: 
         step.stage_source = source
 
 
-def _set_status(course: Course, status: CourseStatus, message: str) -> None:
-    course.status, course.status_message = status, message
+def _set_status(course: Course, status: CourseStatus, message: str, phase: int = 0) -> None:
+    course.status, course.status_message, course.phase = status, message, phase
     storage.save_course(course)
+
+
+def _techniques_preview(analysis: ArtworkAnalysis, lang: str, limit: int = 4) -> list[TechniquePreview]:
+    """A few techniques of the coming tutorial, with a one-line tip, to show while it is generated."""
+    ids = list(dict.fromkeys(course_generator.technique_for(t) for t in analysis.techniques))[:limit]
+    return [TechniquePreview(id=i, name=knowledge.technique(i, lang)["name"], tip=tr(f"wait_{i}", lang)) for i in ids]
 
 
 def run_course(course_id: str) -> Course:
@@ -95,25 +200,33 @@ def run_course(course_id: str) -> Course:
     course.reconstruction_disclaimer = tr("disclaimer", lang)
     messages: list[str] = []
     try:
-        _set_status(course, CourseStatus.running, tr("st_studying", lang))
+        _set_status(course, CourseStatus.running, tr("st_studying", lang), 1)
         course.analysis = get_or_create_analysis(course.artwork_id, course.materials)
 
-        _set_status(course, CourseStatus.running, tr("st_reconstructing", lang))
-        image_path = storage.artwork_image_path(course.artwork_id)
-        stages_dir = storage.course_dir(course_id) / "stages"
-        recon, msg = _reconstruct(image_path, stages_dir, get_settings().inverse_painting_num_stages, lang)
-        if msg:
-            messages.append(msg)
-
-        _set_status(course, CourseStatus.running, tr("st_mixing", lang))
+        _set_status(course, CourseStatus.running, tr("st_mixing", lang), 2)
         course.palette_mixes = color_engine.build_palette(
             [(c.hex, c.name) for c in course.analysis.dominant_colors], course.materials.pigment_ids, lang
         )
+        course.techniques_preview = _techniques_preview(course.analysis, lang)
 
-        _set_status(course, CourseStatus.running, tr("st_writing", lang))
+        _set_status(course, CourseStatus.running, tr("st_reconstructing", lang), 3)
+        image_path = storage.artwork_image_path(course.artwork_id)
+        stages_dir = storage.course_dir(course_id) / "stages"
+        score = course.analysis.difficulty_score
+        count = difficulty.step_count(image_path, score.ai_score if score else None) - 1  # step 1 is the sketch
+        recon, msg = (_earlier_pictures(course, stages_dir, count, image_path) if course.reuse_pictures else None), ""
+        if recon is None:
+            recon, msg = _reconstruct(image_path, stages_dir, count, lang)
+        storage.write_atomic(stages_dir / PROMPTS, json.dumps({s.index: s.prompt for s in recon.stages}))
+        if msg:
+            messages.append(msg)
+
+        _set_status(course, CourseStatus.running, tr("st_writing", lang), 4)
         llm = get_llm()
-        image = vision_analyzer.image_bytes(image_path) if llm else None
         regions = _regions(recon.stages)
+        image = None
+        if llm:
+            image = stage_plan.step_sheet(image_path, regions) if regions else vision_analyzer.image_bytes(image_path)
         steps, msg = course_generator.generate_steps(
             course.analysis, course.materials, course.palette_mixes, len(recon.stages), llm, image, regions
         )
@@ -124,6 +237,8 @@ def run_course(course_id: str) -> Course:
             "reconstruction": recon.source,
             "num_stages": str(len(recon.stages)),
         }
+        if is_unfinished(course):
+            course.generated_by["unfinished"] = "yes"
         sketch = None
         if any(s.stage_position == -1 for s in steps):
             size = Image.open(recon.stages[0].image_path).size

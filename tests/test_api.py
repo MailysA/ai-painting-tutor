@@ -38,6 +38,8 @@ def test_full_journey(tmp_path):
         assert r.status_code == 202
         course = client.get(f"/courses/{r.json()['id']}").json()  # TestClient runs background tasks before returning
         assert course["status"] == "done", course["status_message"]
+        assert course["phase"] == 0 and course["techniques_preview"]
+        assert all(q["name"] and q["tip"] for q in course["techniques_preview"])
         assert 8 <= len(course["steps"]) <= 12
         for step in course["steps"]:
             assert step["brush_id"] in materials["brush_ids"]
@@ -92,7 +94,8 @@ def test_not_found_and_path_traversal(tmp_path):
     art = _upload(make_landscape(tmp_path / "x.png"))
     course = client.post("/courses", json={"artwork_id": art["id"], "materials": {}}).json()
     assert client.get(f"/courses/{course['id']}/files/../../artworks/{art['id']}/record.json").status_code == 404
-    assert client.get(f"/courses/{course['id']}/files/course.json").status_code == 200
+    step = client.get(f"/courses/{course['id']}").json()["steps"][0]
+    assert client.get(f"/courses/{course['id']}/files/{step['stage_image']}").status_code == 200
 
 
 def test_runpod_unavailable_falls_back_to_previews(tmp_path, monkeypatch):

@@ -31,7 +31,8 @@ def test_orange_from_primaries_when_no_orange_tube():
 
 def test_uses_owned_tube_when_available():
     r = mix("#F28C28", DEFAULT_PIGMENT_IDS + ["orange"])
-    assert [c.pigment_id for c in r.components] == ["orange"]
+    # The tube is redder than this target: it is used, lightened with yellow, without red or white.
+    assert {c.pigment_id for c in r.components} == {"orange", "primary_yellow"}
 
 
 @pytest.mark.parametrize("palette", [
@@ -59,8 +60,10 @@ def test_unreproducible_when_required_paints_missing():
 def test_violet_flagged_with_default_palette_but_clean_with_violet_tube():
     low = mix("#6A0DAD", DEFAULT_PIGMENT_IDS)
     assert low.confidence == "low" and not low.reproducible
-    high = mix("#6A0DAD", DEFAULT_PIGMENT_IDS + ["violet"])
-    assert high.reproducible and [c.pigment_id for c in high.components] == ["violet"]
+    assert any("tube" in n for n in low.notes)  # names the tube that would help
+    # A tube violet is dark: it does reach a mid violet once lightened with white.
+    tube = mix("#7A5BB0", DEFAULT_PIGMENT_IDS + ["violet"])
+    assert tube.reproducible and {"violet", "titanium_white"} <= {c.pigment_id for c in tube.components}
 
 
 def test_light_colour_gets_white_and_pale_tint_wording():
@@ -91,3 +94,38 @@ def test_build_palette_keys():
 
 def test_deterministic():
     assert mix("#7A8450", DEFAULT_PIGMENT_IDS) == mix("#7A8450", DEFAULT_PIGMENT_IDS)
+
+
+# Real colours from GPT palettes where the engine used to give a poor recipe.
+def _parts(r):
+    return {c.pigment_id: c.parts for c in r.components}
+
+
+@pytest.mark.parametrize("hex_,cast", [("#161D2A", "primary_blue"), ("#0F1217", "primary_blue"),
+                                       ("#706663", "primary_red"), ("#534A48", "primary_red")])
+def test_tinted_darks_and_greys_keep_their_cast(hex_, cast):
+    parts = _parts(mix(hex_, DEFAULT_PIGMENT_IDS))
+    assert "black" in parts and cast in parts and parts[cast] < parts["black"]
+
+
+def test_true_neutral_dark_has_no_cast():
+    assert _parts(mix("#222023", DEFAULT_PIGMENT_IDS)) == {"black": 1}
+
+
+@pytest.mark.parametrize("hex_", ["#AA9688", "#B0876D"])
+def test_light_muted_warm_is_a_brown_with_white(hex_):
+    r = mix(hex_, DEFAULT_PIGMENT_IDS)
+    assert r.family == "brown"
+    assert _parts(r)["titanium_white"] > sum(v for k, v in _parts(r).items() if k != "titanium_white")
+
+
+def test_mid_brown_needs_far_less_white_than_a_light_one():
+    white_share = lambda h: (lambda p: p.get("titanium_white", 0) / sum(p.values()))(_parts(mix(h, DEFAULT_PIGMENT_IDS)))  # noqa: E731
+    assert white_share("#80623D") < 0.6 < white_share("#B0876D")
+
+
+def test_coral_gets_yellow_and_lightness_changes_the_white():
+    a, b = _parts(mix("#DD836B", DEFAULT_PIGMENT_IDS)), _parts(mix("#F3846F", DEFAULT_PIGMENT_IDS))
+    assert "primary_yellow" in a and "primary_yellow" in b
+    white_share = lambda p: p["titanium_white"] / sum(p.values())  # noqa: E731
+    assert white_share(b) > white_share(a)

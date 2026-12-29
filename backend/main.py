@@ -2,7 +2,7 @@ import logging
 
 from fastapi import Depends, FastAPI
 
-from backend.api import artwork, courses
+from backend.api import accounts, artwork, courses, gallery
 from backend.config import get_settings
 from backend.schemas.materials import DEFAULT_PIGMENT_IDS, Brush, Pigment
 from backend.services import knowledge
@@ -14,12 +14,14 @@ app = FastAPI(title="AI Painting Tutor", version="0.1.0")
 app.add_middleware(RequestBodyLimitMiddleware, max_bytes=22 * 1024 * 1024)
 app.include_router(artwork.router)
 app.include_router(courses.router)
+app.include_router(accounts.router)
+app.include_router(gallery.router)
 
 
 @app.get("/health")
 def health() -> dict:
     s = get_settings()
-    return {"status": "ok", "llm_provider": s.llm_provider, "inverse_painting_provider": s.inverse_painting_provider}
+    return {"status": "ok", "app_mode": s.app_mode, "llm_provider": s.llm_provider, "inverse_painting_provider": s.inverse_painting_provider}
 
 
 @app.get("/knowledge/pigments", response_model=list[Pigment], tags=["knowledge"], dependencies=[Depends(require_api_token)])

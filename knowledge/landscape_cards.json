@@ -1,0 +1,86 @@
+{
+  "_note": "Le savoir-faire du professeur : comment peindre chaque élément d'un paysage à l'acrylique. Ces fiches sont données à l'IA, qui les adapte au tableau. À relire et corriger librement ; garder les identifiants (id, tools, wait). wait = état de la peinture à attendre avant de passer dessus.",
+  "tools": {
+    "sponge": {"fr": "Éponge", "en": "Sponge", "use": "Éponge de cuisine ou naturelle, humide mais essorée. Tapoter sans frotter, tourner l'éponge à chaque touche pour ne pas répéter le même motif."},
+    "paper_towel": {"fr": "Sopalin", "en": "Paper towel", "use": "Plié en tampon : sur peinture encore mouillée, il retire de la couleur, adoucit un bord ou étale un voile. Sert aussi à essuyer le pinceau avant un brossage à sec."},
+    "water_spray": {"fr": "Vaporisateur d'eau", "en": "Water spray", "use": "Un voile très fin, à 30 cm, garde la peinture souple quelques minutes de plus. La toile ne doit jamais ruisseler."}
+  },
+  "drying": {
+    "wet": "Encore mouillé : on peut fondre deux couleurs, retirer de la peinture au sopalin.",
+    "tacky": "Collant (quelques minutes après) : ne pas toucher, le pinceau arrache la couche.",
+    "touch_dry": "Sec au toucher, plus froid sous le doigt : on peut superposer, tapoter à l'éponge, brosser à sec.",
+    "fully_dry": "Bien sec à cœur : nécessaire avant un glacis (voile transparent) ou sur une couche épaisse."
+  },
+  "cards": [
+    {
+      "id": "sky", "name": "Ciel en dégradé", "keywords": ["sky", "ciel", "sunset", "sunrise", "coucher de soleil", "lever de soleil", "aube", "crépuscule", "dusk", "dawn"],
+      "tools": ["water_spray", "sponge"], "water": "Peinture crémeuse, un peu d'eau ; pinceau humide, jamais dégoulinant.",
+      "beginner": ["Préparer les 2 ou 3 couleurs avant de commencer : l'acrylique sèche vite.", "Poser la couleur du haut puis celle du bas en bandes horizontales qui se touchent.", "Tant que c'est mouillé, passer un pinceau plat propre et à peine humide, de gauche à droite, sur la limite.", "Si une marque reste, tapoter la limite avec l'éponge humide au lieu d'insister au pinceau."],
+      "intermediate": ["Humidifier légèrement la zone au vaporisateur et travailler tout le ciel d'une traite.", "Croiser les coups en X très légers pour fondre, puis lisser d'un seul passage horizontal.", "Éclaircir et réchauffer vers l'horizon ; garder la couleur la plus dense en haut."],
+      "wait": "touch_dry", "rescue": "Traces de pinceau : laisser sécher, puis reposer une seconde couche fine sur tout le ciel, pas seulement sur la trace."
+    },
+    {
+      "id": "clouds", "name": "Nuages", "keywords": ["cloud", "nuage", "nuageux", "orageux", "stormy", "overcast"],
+      "tools": ["sponge", "paper_towel"], "water": "Presque pas d'eau : la peinture doit s'accrocher en petites touches.",
+      "beginner": ["Sur le ciel sec au toucher, tapoter la forme du nuage à l'éponge avec la couleur moyenne, pas avec du blanc pur.", "Tapoter plus clair sur le dessus seulement, du côté de la lumière.", "Estomper le bas tout de suite avec un sopalin sec, en petits cercles, pour qu'il se perde dans le ciel."],
+      "intermediate": ["Poser d'abord les ombres du nuage dans un gris coloré, puis monter vers la lumière en deux tons.", "Garder un bord net en haut et un bord perdu en bas : c'est ce contraste qui donne le volume.", "Dans une couche fine encore mouillée posée sur un ciel sec, retirer de la peinture au sopalin pour ouvrir une lumière.", "Réduire et aplatir les nuages en approchant de l'horizon."],
+      "wait": "touch_dry", "rescue": "Nuage trop dur ou trop blanc : tapoter la couleur du ciel sur ses bords à l'éponge presque sèche."
+    },
+    {
+      "id": "mountains", "name": "Montagnes", "keywords": ["mountain", "montagne", "peak", "sommet", "hill", "colline", "cliff", "falaise", "ridge", "crête"],
+      "tools": ["paper_towel"], "water": "Masses : peinture crémeuse. Arêtes : pinceau presque sec, essuyé sur du sopalin.",
+      "beginner": ["Remplir toute la silhouette d'une seule couleur moyenne, du plus lointain au plus proche.", "Une fois sec au toucher, choisir d'où vient la lumière et foncer tous les versants opposés.", "Essuyer le pinceau plat sur du sopalin, le coucher presque à plat et le tirer de l'arête vers le bas, en biais : la peinture accroche par endroits et dessine la roche."],
+      "intermediate": ["Superposer trois plans : plus c'est loin, plus c'est clair, bleuté et peu contrasté.", "Tailler les facettes avec la tranche du pinceau plat en suivant la pente, jamais à l'horizontale.", "Fondre la base de la montagne avec un pinceau propre humide pour suggérer l'air au pied."],
+      "wait": "touch_dry", "rescue": "Montagne en carton découpé : casser l'arête avec deux ou trois touches de la couleur du ciel."
+    },
+    {
+      "id": "conifers", "name": "Sapins et conifères", "keywords": ["conifer", "conifère", "fir", "sapin", "pine", "pin ", "pins", "spruce", "épicéa", "evergreen"],
+      "tools": [], "water": "Peinture épaisse, presque sans eau.",
+      "beginner": ["Tracer le tronc d'un trait vertical fin, avec la tranche du pinceau.", "Tenir le pinceau plat à l'horizontale, poils contre la toile, et tapoter de petites branches de chaque côté du tronc en partant de la pointe.", "Descendre en élargissant peu à peu, en appuyant davantage : pointe étroite, base large.", "Laisser passer un peu de fond entre les branches et rendre les deux côtés inégaux."],
+      "intermediate": ["Avec le coin du pinceau plat ou l'éventail, tapoter les branches en zigzag, légèrement tombantes.", "Monter en deux tons : masse sombre d'abord, puis une touche plus claire au bout des branches, du côté éclairé.", "Pour une forêt lointaine, n'indiquer que des pointes verticales irrégulières, plus claires et floues à la base."],
+      "wait": "touch_dry", "rescue": "Sapin trop plein ou symétrique : rouvrir des trous avec la couleur du fond, une fois sec."
+    },
+    {
+      "id": "broadleaf", "name": "Feuillus et bosquets", "keywords": ["tree", "arbre", "oak", "chêne", "grove", "bosquet", "foliage", "feuillage", "bush", "buisson", "forest", "forêt", "olive tree", "olivier", "birch", "bouleau"],
+      "tools": ["sponge"], "water": "Peinture épaisse, éponge bien essorée.",
+      "beginner": ["Tapoter la masse sombre de l'arbre à l'éponge, en boules qui se chevauchent, sans dessiner de feuilles.", "Attendre que ce soit sec au toucher, puis tapoter une couleur moyenne en laissant voir le sombre dessous.", "Finir par quelques touches claires, seulement du côté de la lumière et sur le dessus des boules.", "Ajouter à la fin des morceaux de tronc entre les masses, au pinceau fin."],
+      "intermediate": ["Construire l'arbre en 3 à 5 volumes, chacun avec son ombre et sa lumière.", "Alterner éponge pour la masse et pinceau rond ou éventail pour quelques touches nettes sur les bords.", "Ouvrir des trous de ciel irréguliers et y faire passer une branche."],
+      "wait": "touch_dry", "rescue": "Arbre plat : renforcer l'ombre sous chaque boule de feuillage plutôt que d'ajouter du clair partout."
+    },
+    {
+      "id": "still_water", "name": "Eau calme et reflets", "keywords": ["lake", "lac", "reflection", "reflet", "river", "rivière", "pond", "étang", "water", "eau", "marsh", "marais", "canal", "channel"],
+      "tools": ["paper_towel", "water_spray"], "water": "Fond : peinture crémeuse. Reflets : un peu plus fluide.",
+      "beginner": ["Peindre l'eau à l'horizontale avec le pinceau plat, dans les couleurs du ciel un peu plus foncées.", "Poser chaque reflet juste sous l'objet, à la verticale, avec la même couleur un peu ternie.", "Pendant que c'est mouillé, passer une seule fois un pinceau propre et sec à l'horizontale, très légèrement, pour troubler le reflet.", "Une fois sec, tirer deux ou trois lignes claires et fines, bien horizontales."],
+      "intermediate": ["Peindre les reflets moins contrastés que le modèle : les clairs un peu plus sombres, les sombres un peu plus clairs.", "Espacer et élargir les rides en venant vers soi, les serrer vers l'horizon.", "Une fois bien sec, unifier l'eau proche avec un glacis très fin de la couleur la plus sombre."],
+      "wait": "touch_dry", "rescue": "Reflet trop net : tapoter ses bords au sopalin s'il est mouillé, ou le couper par une ride horizontale s'il est sec."
+    },
+    {
+      "id": "sea", "name": "Mer et vagues", "keywords": ["sea", "mer", "ocean", "océan", "wave", "vague", "foam", "écume", "surf", "seascape", "beach", "plage", "coast"],
+      "tools": ["sponge", "paper_towel"], "water": "Eau : peinture crémeuse. Écume : peinture épaisse, presque sans eau.",
+      "beginner": ["Tracer l'horizon bien droit, puis peindre la mer en bandes horizontales, plus foncée au loin.", "Poser une ligne sombre sous la crête de la vague principale, plus claire juste au-dessus.", "Une fois sec au toucher, tapoter l'écume au coin de l'éponge, puis étirer quelques touches vers le bas au pinceau."],
+      "intermediate": ["Éclaircir la vague là où elle est mince, près de la crête : la lumière la traverse.", "Donner une ombre bleutée à l'écume et garder le blanc le plus pur pour quelques éclats.", "Suivre la courbe de la vague avec le pinceau, et étaler l'eau sur le sable avec un voile lissé au sopalin."],
+      "wait": "touch_dry", "rescue": "Écume trop blanche partout : passer un voile bleu-gris sur les parties à l'ombre, une fois sec."
+    },
+    {
+      "id": "grass", "name": "Herbes, prés et champs", "keywords": ["grass", "herbe", "meadow", "pré", "prés", "prairie", "field", "champ", "wheat", "blé", "reed", "roseau", "pasture", "pâturage"],
+      "tools": ["sponge"], "water": "Base crémeuse ; brins avec une peinture un peu plus fluide.",
+      "beginner": ["Couvrir le terrain d'une base foncée, à l'horizontale, et laisser sécher.", "Tapoter à l'éponge un ton moyen pour casser l'aplat.", "Au premier plan seulement, poser le pinceau à la base du brin et le relever d'un geste rapide vers le haut."],
+      "intermediate": ["Au loin, rester en bandes horizontales douces, sans aucun brin.", "Varier longueur, inclinaison et couleur des brins, par touffes, du sombre au clair.", "Guider l'œil avec une zone plus lumineuse qui traverse le champ."],
+      "wait": "touch_dry", "rescue": "Herbe en peigne : recouvrir une partie des brins à l'éponge et n'en refaire que quelques-uns."
+    },
+    {
+      "id": "snow", "name": "Neige", "keywords": ["snow", "neige", "enneigé", "snowy", "winter", "hiver", "glacier", "frost", "givre"],
+      "tools": ["paper_towel"], "water": "Ombres crémeuses ; lumières épaisses, pinceau essuyé.",
+      "beginner": ["Commencer par une neige bleutée ou mauve très claire, jamais par du blanc pur.", "Foncer un peu les creux et les ombres au sol.", "Une fois sec, essuyer le pinceau sur du sopalin et effleurer les bosses avec le blanc : il n'accroche que sur le grain."],
+      "intermediate": ["Refroidir les ombres et réchauffer à peine les lumières.", "Sur les branches, poser la neige sur le dessus seulement, en épaisseurs irrégulières.", "Fondre un côté de chaque ombre et garder l'autre net."],
+      "wait": "touch_dry", "rescue": "Neige crayeuse : poser un voile bleu très dilué dans les ombres, une fois bien sec."
+    },
+    {
+      "id": "mist", "name": "Brume et lointains", "keywords": ["mist", "brume", "fog", "brouillard", "haze", "brumeux", "misty", "foggy"],
+      "tools": ["sponge", "paper_towel"], "water": "Voile très fin : peinture diluée de préférence avec du médium, sinon avec peu d'eau.",
+      "beginner": ["Attendre que le paysage du fond soit bien sec.", "Passer un voile fin de blanc teinté avec la couleur du ciel, au bas des formes.", "Tapoter aussitôt le bord du voile avec un sopalin sec pour qu'il disparaisse en douceur."],
+      "intermediate": ["Alterner un plan d'arbres et un voile de brume, du plus lointain au plus proche.", "Laisser bien sécher entre deux voiles et les garder presque invisibles.", "Réserver les bords nets et les couleurs fortes au premier plan."],
+      "wait": "fully_dry", "rescue": "Voile trop blanc : le retirer au sopalin humide tant qu'il est mouillé."
+    }
+  ]
+}

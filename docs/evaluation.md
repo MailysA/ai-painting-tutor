@@ -54,7 +54,7 @@ qui produit un tutoriel de peinture utilisable avec le moins de corrections huma
   - chaque image apporte un changement visible ;
   - le travail est réparti, pas tout en une seule image ;
   - les grandes masses viennent avant les détails ;
-  - le cours compte de 8 à 12 étapes ;
+  - le cours compte de 8 à 15 étapes ;
   - chaque étape est liée à sa propre image, dans l'ordre.
 
 ### 5. Cohérence pédagogique

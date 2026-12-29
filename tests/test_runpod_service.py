@@ -2,6 +2,7 @@
 
 import base64
 import io
+import threading
 import time
 
 import pytest
@@ -185,3 +186,30 @@ def test_merge_stages_keeps_labels_and_masks_of_skipped_steps(tmp_path):
     union = Image.open(merged[1].mask_path)
     assert union.getpixel((7, 5)) == 255 and union.getpixel((13, 5)) == 255  # steps 2 and 3
     assert union.getpixel((1, 5)) == 0  # step 1 belongs to the first stage
+
+
+def test_jobs_accepted_while_loading_fail_if_the_model_cannot_load(tmp_path):
+    """Otherwise the app keeps polling a job that will never start, and the GPU stays billed."""
+    engine = FakeEngine()
+    release = threading.Event()
+
+    def broken_load():
+        release.wait(5)
+        raise RuntimeError("no CUDA")
+
+    engine.load = broken_load
+    with TestClient(create_app(engine=engine, jobs_dir=tmp_path / "jobs", api_key=KEY)) as client:
+        job_id = client.post("/jobs", files={"image": ("a.png", make_png(), "image/png")}, headers=_auth()).json()["job_id"]
+        release.set()
+        for _ in range(100):
+            job = client.get(f"/jobs/{job_id}", headers=_auth()).json()
+            if job["status"] == "failed":
+                break
+            time.sleep(0.02)
+        assert job["status"] == "failed" and "no CUDA" in job["error"]
+
+
+def make_png() -> bytes:
+    buf = io.BytesIO()
+    Image.new("RGB", (64, 64), "red").save(buf, format="PNG")
+    return buf.getvalue()

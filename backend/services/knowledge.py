@@ -5,6 +5,7 @@ from functools import lru_cache
 from pathlib import Path
 
 from backend.config import get_settings
+from backend.schemas.account import Plan
 from backend.schemas.materials import Brush, Pigment
 
 
@@ -38,6 +39,26 @@ def methods() -> dict:
     return _load("acrylic_methods.json")
 
 
+@lru_cache
+def landscape_bank() -> list[dict]:
+    return _load("landscape_bank.json")
+
+
+def plans() -> dict[str, Plan]:
+    return {p["id"]: Plan(**p) for p in _load("plans.json")}
+
+
+@lru_cache
+def landscape() -> dict:
+    """Know-how cards: how to paint each element of a landscape, per level (knowledge/landscape_cards.json)."""
+    return _load("landscape_cards.json")
+
+
+def plan(plan_id: str) -> Plan:
+    """An account whose plan no longer exists falls back to the free one."""
+    return plans().get(plan_id) or plans()["free"]
+
+
 # --------------------------------------------------------------------------- localised display texts
 # The English files above are the source of truth; knowledge/<lang>.json only overrides display
 # texts by stable id. Anything missing falls back to English.
@@ -67,6 +88,10 @@ def technique(tid: str, lang: str = "en") -> dict:
     base = methods()["techniques"][tid]
     over = _overlay(lang).get("techniques", {}).get(tid, {})
     return {**base, **over, "levels": {**base["levels"], **over.get("levels", {})}}
+
+
+def tool_name(tool_id: str, lang: str = "en") -> str:
+    return landscape()["tools"][tool_id][lang]
 
 
 def drying(lang: str = "en") -> dict[str, str]:
