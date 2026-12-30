@@ -149,3 +149,28 @@ def test_the_public_page_opens_with_the_old_masters_then_the_easy_collections(mo
     lang = page.session_state["lang"]
     places = [shown.index(x) for x in (i18n.t("land_masters_title", lang), "Wheat", 'class="soon-card', i18n.t("land_collections_title", lang))]
     assert places == sorted(places)
+
+
+def test_signing_in_from_a_painting_opens_it_when_the_public_page_is_previewed(monkeypatch):
+    """The preview (?vitrine=1) stops the script early: what the button needs must already be defined."""
+    buf = io.BytesIO()
+    Image.new("RGB", (40, 30), "olive").save(buf, format="JPEG")
+    course = {"id": "g1", "status": "failed", "status_message": "stopped", "owner": None, "artwork_id": "x", "materials": {}, "published": {"title": "Wheat"}}
+    answers = {"/health": {"app_mode": "local", "llm_provider": "mock"}, "/plans": [{"id": "free", "price_eur_month": 0, "full_gallery": False, "available": True}], "/catalogue": [CARD], "/reviews/public": [],
+               "/catalogue/g1/preview": PREVIEW, "/courses": [], "/courses/g1": course, "/courses/g1/progress": {"completed_steps": [], "current_step": 1, "started": False}, "/feedback": [], "/reviews": [],
+               "/knowledge/pigments": [p.model_dump() for p in knowledge.pigments().values()], "/knowledge/brushes": [b.model_dump() for b in knowledge.brushes().values()]}
+
+    def answer(method, url, **kw):
+        path, request = httpx.URL(url).path, httpx.Request(method, url)
+        return httpx.Response(200, content=buf.getvalue(), request=request) if path.endswith("/image") else httpx.Response(200, json=answers[path], request=request)
+
+    monkeypatch.setattr(httpx, "request", answer)
+    monkeypatch.setattr(httpx, "get", lambda url, **kw: answer("GET", url, **kw))
+    st.cache_data.clear()
+    page = AppTest.from_file("../frontend/app.py", default_timeout=30)
+    page.query_params["vitrine"] = "1"
+    page.run().button(key="choose_g1").click().run()
+    page.button(key="peek_sign_in").click().run()
+    st.cache_data.clear()
+    assert not page.exception
+    assert page.session_state["page"] == "course" and page.session_state["course_id"] == "g1"

@@ -159,6 +159,35 @@ st.html(
   .rank .n { font-weight: 700; color: #55566F; }
   .rank .likes { font-weight: 700; color: #17193A; white-space: nowrap; }
   .muted { color: #55566F; font-size: 1rem; }
+  /* One colour of paint for each place. Every text keeps a contrast of 4.5 or more on its colour. */
+  .st-key-gallery, .st-key-back_gallery, .st-key-works_gallery { --paint: #2236B0; }
+  .st-key-works, .st-key-get_tracing { --paint: #0B7A5E; }
+  .st-key-new_painting, .st-key-get_pdf { --paint: #F7C93B; --on: #17193A; }
+  .st-key-supplies { --paint: #F2A2B4; --on: #17193A; }
+  .st-key-remarks { --paint: #6B3FA0; }
+  .st-key-ranking, .st-key-review_open, .st-key-review_back, .st-key-review_finish, [class*="st-key-review_send_"], .st-key-photo_later { --paint: #C92F17; }
+  :is(.st-key-gallery, .st-key-back_gallery, .st-key-works_gallery, .st-key-works, .st-key-get_tracing, .st-key-new_painting, .st-key-get_pdf, .st-key-supplies, .st-key-remarks,
+    .st-key-ranking, .st-key-review_open, .st-key-review_back, .st-key-review_finish, [class*="st-key-review_send_"], .st-key-photo_later) button {
+    background: var(--paint); color: var(--on, #FFFFFF); border-color: transparent; font-weight: 600; transition: transform .15s, box-shadow .15s; }
+  :is(.st-key-gallery, .st-key-back_gallery, .st-key-works_gallery, .st-key-works, .st-key-get_tracing, .st-key-new_painting, .st-key-get_pdf, .st-key-supplies, .st-key-remarks,
+    .st-key-ranking, .st-key-review_open, .st-key-review_back, .st-key-review_finish, [class*="st-key-review_send_"], .st-key-photo_later) button:hover {
+    background: var(--paint); color: var(--on, #FFFFFF); transform: translateY(-2px); box-shadow: 0 8px 16px -8px var(--paint); }
+  /* The review: a sheet with a stripe of the five paints, and one tinted block for each question. */
+  .st-key-review, .st-key-review_invite { background: #FFFFFF linear-gradient(90deg, #C92F17 0 20%, #F7C93B 20% 40%, #0B7A5E 40% 60%, #2236B0 60% 80%, #F2A2B4 80%) top / 100% 10px no-repeat;
+    border: 0; border-radius: 24px; padding: 2rem 1.6rem 1.6rem; box-shadow: 0 1px 0 #E9DFCC, 0 22px 44px -26px rgba(16,25,79,.5); }
+  .ask { border-radius: 14px; padding: .8rem 1rem; color: #17193A; }
+  .ask b { display: block; font: 700 1.15rem/1.3 'Bricolage Grotesque', sans-serif; }
+  .ask span { display: block; margin-top: .25rem; }
+  .ask.photo { background: #FFE9A8; }
+  .ask.mood { background: #FBD3DC; }
+  .st-key-review [data-testid="stFileUploaderDropzone"] { background: #FFF8E0; border: 2.5px dashed #C98A00; border-radius: 16px; }
+  .st-key-review [data-testid="stFeedback"] button, .st-key-review [class*="st-key-face_"] button { color: #C92F17; transform: scale(1.35); margin: .4rem .5rem; }
+  .st-key-review [class*="st-key-face_"] button:nth-of-type(2) { color: #B85A00; }
+  .st-key-review [class*="st-key-face_"] button:nth-of-type(3) { color: #8A6A00; }
+  .st-key-review [class*="st-key-face_"] button:nth-of-type(4) { color: #0B7A5E; }
+  .st-key-review [class*="st-key-face_"] button:nth-of-type(5) { color: #2236B0; }
+  .st-key-review textarea { background: #EEF0FC; border-radius: 14px; }
+  @media (prefers-reduced-motion: reduce) { .stButton button:hover { transform: none !important; } }
   @media (max-width: 720px) { .st-key-hero { margin-top: 13.5rem; } .chip .dab { height: 46px; } }
 </style>
 """
@@ -280,6 +309,18 @@ def remarks_waiting(account_id: str | None) -> int:
 
 def signed_in() -> bool:
     return bool(getattr(st.user, "is_logged_in", False))
+
+
+def open_course(c: dict) -> None:
+    ss.course_id, ss.artwork, ss.materials = c["id"], {"id": c["artwork_id"]}, c["materials"]
+    ss.step = api("GET", f"/courses/{c['id']}/progress")["current_step"]
+    ss.overview_of = None  # decided by page_course: every step at a glance until the painting is started
+    go("course")
+
+
+def look_at(entry: dict) -> None:
+    """Opens a tutorial without starting it; one already started resumes where the learner stopped."""
+    open_course(api("GET", f"/courses/{entry['id']}"))
 
 
 def sign_in(entry: dict | None = None) -> None:
@@ -464,7 +505,7 @@ def peek(c: dict, visitor: bool = False) -> None:
         st.html(f'{pills}<p style="margin:.6rem 0 0">{html.escape(t("peek_brushes", names=", ".join(found["brushes"])))}</p>')
         with st.container(horizontal=True, vertical_alignment="center"):
             if visitor:
-                if st.button(t("peek_sign_in"), type="primary", icon=":material/login:"):
+                if st.button(t("peek_sign_in"), type="primary", icon=":material/login:", key="peek_sign_in"):
                     sign_in(c)
                 st.caption(t("peek_sign_in_help"))
             else:
@@ -614,13 +655,6 @@ def course_title(c: dict) -> str:
     return (c.get("published") or {}).get("title") or (c.get("analysis") or {}).get("subject") or t("course")
 
 
-def open_course(c: dict) -> None:
-    ss.course_id, ss.artwork, ss.materials = c["id"], {"id": c["artwork_id"]}, c["materials"]
-    ss.step = api("GET", f"/courses/{c['id']}/progress")["current_step"]
-    ss.overview_of = None  # decided by page_course: every step at a glance until the painting is started
-    go("course")
-
-
 with st.sidebar:
     if st.button(t("gallery"), icon=":material/gallery_thumbnail:", key="gallery", width="stretch"):
         ss.artwork, ss.course_id, ss.step = None, None, 1
@@ -731,11 +765,6 @@ def page_gallery() -> None:
             peek(entry)
         elif seen:
             remember(None)
-
-
-def look_at(entry: dict) -> None:
-    """Opens a tutorial without starting it; one already started resumes where the learner stopped."""
-    open_course(api("GET", f"/courses/{entry['id']}"))
 
 
 def page_paints() -> None:
@@ -966,15 +995,15 @@ def review_form(c: dict) -> None:
             return
         old = mine or {"rating": None, "text": "", "public": False, "photo_public": False}
         with st.form(f"review_form_{c['id']}", border=False):
-            st.markdown(f"**{t('photo_title')}**  \n{t('photo_lead')}")
+            st.html(f'<div class="ask photo"><b>{t("photo_title")}</b><span>{t("photo_lead")}</span></div>')
             photo = st.file_uploader(t("photo_label"), type=["jpg", "jpeg", "png", "webp"], max_upload_size=12, key=f"photo_file_{c['id']}", help=t("photo_help"))
-            st.markdown(f"**{t('review_question')}**")
+            st.html(f'<div class="ask mood"><b>{t("review_question")}</b></div>')
             face = st.feedback("faces", key=f"face_{c['id']}", default=old["rating"] - 1 if old["rating"] else None)
             st.caption(t("review_scale"))
             text = st.text_area(t("review_text"), value=old["text"], placeholder=t("review_hint"), max_chars=600, key=f"review_text_{c['id']}")
             public = st.checkbox(t("review_public"), value=old["public"], key=f"review_public_{c['id']}")
             photo_public = st.checkbox(t("photo_public"), value=old["photo_public"], key=f"photo_public_{c['id']}")
-            sent = st.form_submit_button(t("review_send"), icon=":material/send:")
+            sent = st.form_submit_button(t("review_send"), icon=":material/send:", type="primary", key=f"review_send_{c['id']}")
         if sent and face is None:
             st.warning(t("review_rate_first"))
         elif sent:
@@ -1366,7 +1395,7 @@ def page_course() -> None:
         if not ss.overview and st.button(t("back_steps"), icon=":material/arrow_back:", key="back_steps"):
             ss.overview = True
             st.rerun()
-        if st.button(t("back_gallery"), icon=":material/arrow_back:" if ss.overview else ":material/gallery_thumbnail:", key="back_gallery", type="secondary" if ss.overview else "tertiary"):
+        if st.button(t("back_gallery"), icon=":material/arrow_back:" if ss.overview else ":material/gallery_thumbnail:", key="back_gallery"):
             go("home")
     st.title(course_title(c))
     if card_ := c["published"]:
@@ -1376,12 +1405,12 @@ def page_course() -> None:
     with st.container(horizontal=True):
         st.download_button(
             t("download_pdf"), data=course_pdf(c["id"]), file_name=f"{t('course').lower()}-{c['id'][:8]}.pdf",
-            mime="application/pdf", icon=":material/print:", on_click="ignore", help=t("pdf_help"),
+            mime="application/pdf", icon=":material/print:", on_click="ignore", help=t("pdf_help"), key="get_pdf",
         )
         if c.get("tracing"):
             st.download_button(
                 t("download_tracing"), data=course_pdf(c["id"], "tracing"), file_name=f"{t('download_tracing').split(' (')[0].lower().replace(' ', '-')}-{c['id'][:8]}.pdf",
-                mime="application/pdf", icon=":material/draw:", on_click="ignore", help=t("tracing_help"))
+                mime="application/pdf", icon=":material/draw:", on_click="ignore", help=t("tracing_help"), key="get_tracing")
         print_choice(c)
         if st.button(t("review_open"), icon=":material/add_a_photo:", key="review_open"):
             go("review")
