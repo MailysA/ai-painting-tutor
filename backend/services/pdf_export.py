@@ -249,6 +249,8 @@ def _cover(pdf: CoursePDF, course: Course) -> None:
     notes = [course.reconstruction_disclaimer or tr("disclaimer", lang)]
     if any(s.stage_source == "mock_reconstruction" for s in course.steps):
         notes.append(tr("pdf_preview_note", lang))
+    if any(s.stage_source == "inverse_painting" for s in course.steps):
+        notes.append(tr("pdf_model_credit", lang))
     note_text = " ".join(notes)
     nh = pdf.block(x, 0, w, note_text, 7.5, "I", MUTED, draw=False)
     pdf.block(x, max(ry + 2, BODY_BOTTOM - nh), w, note_text, 7.5, "I", MUTED)

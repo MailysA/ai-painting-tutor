@@ -256,3 +256,17 @@ that produced it in `generated_by`.
 - Step illustrations come from reconstructed stages (plus the traced sketch). No image generation is used yet.
 - Courses generated before the picture-driven steps keep their old, generic steps; create them again.
 - Without Supabase Storage, pictures are only on the local disk (`data/`). The bank of paintings always is.
+
+## Citation
+
+The pictures of the steps are made with [Inverse Painting](https://inversepainting.github.io/)
+([code](https://github.com/ArmastusChen/inverse_painting)). Its authors ask to be cited this way:
+
+```bibtex
+@inproceedings{chen2024inverse,
+  title={Inverse Painting: Reconstructing The Painting Process},
+  author={Chen, Bowei and Wang, Yifan and Curless, Brian and Kemelmacher-Shlizerman, Ira and Seitz, Steven M},
+  booktitle={SIGGRAPH Asia 2024 Conference Papers},
+  year={2024}
+}
+```

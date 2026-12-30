@@ -159,6 +159,18 @@ def restore(folder: str) -> None:
             shutil.rmtree(tmp, ignore_errors=True)
 
 
+def restore_file(name: str) -> None:
+    """One picture added to the bucket after its folder was brought back; nothing if the bucket lacks it."""
+    root = get_settings().data_dir
+    if bucket() is None or name not in bucket().sizes(name.rpartition("/")[0]):
+        return
+    tmp = root / "tmp" / uuid.uuid4().hex
+    tmp.parent.mkdir(parents=True, exist_ok=True)
+    tmp.write_bytes(bucket().download(name))
+    (root / name).parent.mkdir(parents=True, exist_ok=True)
+    tmp.replace(root / name)
+
+
 def delete(folder: str) -> None:
     if bucket() is not None and (names := list(bucket().sizes(folder))):
         bucket().delete(names)

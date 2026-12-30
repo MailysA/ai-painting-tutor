@@ -145,6 +145,10 @@ def list_courses(owner: str | None = None, published: bool = False) -> list[Cour
 def course_file(course_id: str, relative: str) -> Path:
     base = open_course_dir(course_id).resolve()
     p = (base / relative).resolve()
-    if base not in p.parents or not p.exists():
+    if base not in p.parents:
+        raise NotFoundError(relative)
+    if not p.exists() and p.suffix == ".png":
+        pictures.restore_file(p.relative_to(_root().resolve()).as_posix())
+    if not p.exists():
         raise NotFoundError(relative)
     return p

@@ -256,6 +256,11 @@ _T: dict[str, dict[str, str]] = {
     "pdf_preview_note": {"en": "These illustrations are simplified previews (the reconstruction model was not used).",
                          "fr": "Ces illustrations sont des aperçus simplifiés (le modèle de reconstitution n'a pas été utilisé)."},
     "pdf_page": {"en": "Page {n}", "fr": "Page {n}"},
+    "pdf_model_credit": {  # the reference its authors ask for
+        "en": "Pictures made with Inverse Painting: Bowei Chen, Yifan Wang, Brian Curless, Ira Kemelmacher-Shlizerman and Steven M. Seitz, "
+              "\"Inverse Painting: Reconstructing The Painting Process\", SIGGRAPH Asia 2024 Conference Papers, 2024.",
+        "fr": "Images réalisées avec Inverse Painting : Bowei Chen, Yifan Wang, Brian Curless, Ira Kemelmacher-Shlizerman et Steven M. Seitz, "
+              "« Inverse Painting: Reconstructing The Painting Process », SIGGRAPH Asia 2024 Conference Papers, 2024."},
     "disclaimer": {"en": "The intermediate images show a plausible way to build up this painting. "
                          "They are a reconstruction, not the original artist's actual process.",
                    "fr": "Les images intermédiaires montrent une façon plausible de construire cette peinture. "

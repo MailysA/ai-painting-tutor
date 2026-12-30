@@ -145,3 +145,17 @@ def test_the_bucket_is_private_and_long_lists_are_read_whole(cloud, monkeypatch)
     monkeypatch.setattr(pictures, "PAGE", 2)
     cloud.files = {f"courses/a/stages/{n}": b"12" for n in ("1.png", "2.png", "3.png", "all/1.jpg", "all/2.jpg")}
     assert b.sizes("courses/a/stages") == dict.fromkeys(cloud.files, 2)
+
+
+def test_a_picture_added_later_reaches_a_server_that_already_has_the_folder(tmp_path, cloud):
+    course = _course(tmp_path)
+    folder = f"courses/{course.id}/stages"
+    cloud.files[f"{folder}/part_00_0.png"] = b"new"
+    assert (storage.course_dir(course.id) / "stages").exists()
+    assert storage.course_file(course.id, "stages/part_00_0.png").read_bytes() == b"new"
+    cloud.calls.clear()
+    storage.course_file(course.id, "stages/part_00_0.png")
+    assert not cloud.calls  # from now on it is on the disk
+    for absent in ("stages/part_00_9.png", "../../secret.png"):
+        with pytest.raises(storage.NotFoundError):
+            storage.course_file(course.id, absent)
