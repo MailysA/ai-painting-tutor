@@ -10,12 +10,13 @@ import math
 import os
 import time
 from collections.abc import Callable
+from datetime import datetime
 from pathlib import Path
 
 import httpx
 import streamlit as st
 from dotenv import dotenv_values
-from PIL import Image, ImageOps
+from PIL import Image, ImageDraw, ImageFont, ImageOps
 
 from brush_shapes import brush_svg
 import footer
@@ -80,6 +81,18 @@ st.html(
   .swatch.big + .pill + br { display: none; }
   .swatch.big .dab { width: 74px; height: 62px; }
   .chip { height: 92px; }
+  /* The number of a colour: the same on the pictures, in the instructions and on the mixes. */
+  .num { display: inline-flex; align-items: center; justify-content: center; min-width: 1.55em; height: 1.55em; padding: 0 .3em; border-radius: 999px; box-sizing: border-box;
+    background: #FFFFFF; color: #17193A; border: 3px solid var(--c, #17193A); box-shadow: 0 0 0 1px rgba(23,25,58,.35); font: 700 .8em/1 'Instrument Sans', sans-serif; vertical-align: .08em; }
+  .do-list { margin: 0 0 1rem; padding-left: 1.2rem; line-height: 1.65; }
+  .do-list li { margin-bottom: .45rem; }
+  .dose { margin: .9rem 0 .2rem; }
+  .dose b { display: block; font-size: .95rem; }
+  .dose ul { list-style: none; margin: .5rem 0 0; padding: 0; }
+  .dose li { display: flex; align-items: center; gap: 12px; margin: 0 0 .35rem; padding: 0; }
+  .dose li > span:first-child { flex: none; width: 38px; height: 34px; display: grid; place-items: center; }
+  .dose li .dab { scale: var(--k, 1); }
+  .reuse { margin: .8rem 0 0; }
   /* The mixes of a step, side by side. */
   [class*="st-key-mix_"] { background: #FFFFFF; border-radius: 24px; padding: 1.2rem 1.3rem; box-shadow: 0 1px 0 #E9DFCC, 0 16px 34px -24px rgba(16,25,79,.45); }
   [class*="st-key-mix_"] .swatch.big { margin-right: 0; line-height: 1.15; }
@@ -108,9 +121,6 @@ st.html(
   .st-key-top_language { position: absolute; top: .8rem; right: 1rem; width: fit-content !important; z-index: 1000000; background: #FFFFFF; border-radius: 999px;
     box-shadow: 0 2px 8px rgba(16,25,79,.3); }
 
-  .dots { display: inline-flex; gap: 6px; }
-  .dots .dot { width: 17px; height: 16px; border-radius: 55% 45% 50% 50% / 50% 58% 42% 50%; border: 2px solid #2236B0; display: inline-block; }
-  .dots .dot.on { background: #2236B0; }
   .center { text-align: center; }
   .center h1 { font: 800 clamp(2rem, 4vw, 3.2rem)/1.05 'Bricolage Grotesque', sans-serif; letter-spacing: -.03em; margin: 2rem 0 .5rem; color: #17193A; }
   .center p { margin: 0; font-size: 1.1rem; color: #55566F; }
@@ -123,22 +133,31 @@ st.html(
   .phases .now { color: #17193A; font-weight: 700; }
   .tile { display: flex; flex-direction: column; gap: .15rem; min-height: 5.4rem; }
   [class*="st-key-tile_"] { margin-bottom: 1.6rem; }
+  [class*="st-key-tile_step_"] .tile { min-height: 2.8rem; }
   .tile b { font-size: 1.05rem; line-height: 1.25; color: #17193A; }
   .tile span { color: #55566F; font-size: .92rem; }
   .tile .pill { font-size: .8rem; }
-  .coming { margin-top: 2rem; }
-  .coming h2 { font: 800 1.7rem/1.1 'Bricolage Grotesque', sans-serif; letter-spacing: -.02em; color: #17193A; margin: 0; padding: 0; }
-  .coming p { color: #55566F; font-size: 1rem; margin: .5rem 0 1.4rem; }
-  .coming ul { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 1.4rem 1.2rem; }
-  .coming li { margin: 0; padding: 0; display: flex; flex-direction: column; gap: .15rem; }
-  .coming .pic { position: relative; margin-bottom: .4rem; }
-  .coming img { display: block; width: 100%; aspect-ratio: 4 / 3; object-fit: cover; border-radius: 14px; filter: grayscale(1); opacity: .5; }
-  .coming .lock { position: absolute; left: 8px; bottom: 8px; display: inline-flex; align-items: center; gap: .3rem; background: #FFFFFF; color: #17193A;
-    border-radius: 999px; padding: .15rem .6rem; font-size: .8rem; font-weight: 600; }
-  .coming .lock::before { content: ""; width: 13px; height: 13px; background: currentColor; mask: var(--padlock) center / contain no-repeat;
-    --padlock: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M7 10V7a5 5 0 0 1 10 0v3h1a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1v-9a1 1 0 0 1 1-1zm2 0h6V7a3 3 0 0 0-6 0z'/%3E%3C/svg%3E"); }
-  .coming li b { font-size: .95rem; line-height: 1.25; color: #55566F; }
-  .coming li > span { font-size: .85rem; color: #6B6C82; }
+  /* Cards side by side, as many as the width allows: two on a phone. */
+  [class*="st-key-flow_"] { display: grid !important; grid-template-columns: repeat(auto-fill, minmax(min(46%, 235px), 1fr)); gap: 1.6rem 1.4rem; }
+  [class*="st-key-flow_"] > * { width: auto !important; min-width: 0; }
+  .soon-card img { display: block; width: 100%; aspect-ratio: 4 / 3; object-fit: cover; border-radius: 14px; }
+  .soon-card.upright img { aspect-ratio: 3 / 4; border-radius: 6px; box-shadow: 2px 3px 4px #0002, 8px 14px 22px #0002; }
+  .soon-card b { display: block; margin-top: .7rem; font-size: 1.02rem; line-height: 1.25; color: #17193A; }
+  .soon-card span { color: #55566F; font-size: .9rem; }
+  /* The heart sits on the corner of the picture. */
+  [class*="st-key-tile_"], [class*="st-key-soon_"] { position: relative; }
+  [class*="st-key-fav_"] { position: absolute !important; top: 10px; right: 10px; z-index: 2; width: auto !important; }
+  [class*="st-key-fav_"] button { width: 42px; height: 42px; min-height: 0; padding: 0; border: 0; border-radius: 50%; background: #FFFFFF; color: #17193A; box-shadow: 0 2px 8px rgba(16,25,79,.3); }
+  [class*="st-key-fav_on_"] button, [class*="st-key-fav_on_"] button:hover { background: #E5391E; color: #FFFFFF; }
+  .peek { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(30%, 190px), 1fr)); gap: 1.2rem 1rem; list-style: none; margin: 0 !important; padding: 0 !important; }
+  .peek li, .rank li { margin: 0 !important; }
+  .peek li { padding: 0; font-size: .88rem; line-height: 1.3; color: #17193A; }
+  .peek img { display: block; width: 100%; border-radius: 6px; margin-bottom: .4rem; box-shadow: 0 0 0 1px rgba(23,25,58,.08); }
+  .rank { list-style: none; margin: 0 !important; padding: 0 !important; }
+  .rank li { display: grid; grid-template-columns: 2rem 64px minmax(0, 1fr) auto; gap: 1rem; align-items: center; margin: 0; padding: .6rem 0; border-bottom: 1px solid #E9DFCC; }
+  .rank img { width: 64px; height: 64px; object-fit: cover; border-radius: 8px; display: block; }
+  .rank .n { font-weight: 700; color: #55566F; }
+  .rank .likes { font-weight: 700; color: #17193A; white-space: nowrap; }
   .muted { color: #55566F; font-size: 1rem; }
   @media (max-width: 720px) { .st-key-hero { margin-top: 13.5rem; } .chip .dab { height: 46px; } }
 </style>
@@ -151,11 +170,11 @@ def dab(hex_: str, i: int = 0) -> str:
     return f'<i class="dab" style="--c:{hex_};--x:{(62, 26, 48, 70, 36)[i % 5]}%;--l:{(44, 30, 52, 36, 48)[i * 3 % 5]}px"></i>'
 
 
-def drips(colours: list[str] | None = None, splash: bool = True) -> None:
+def drips(colours: list[str] | None = None, splash: bool = True, short: bool = False) -> None:
     """Paint running down from the top of the page: the studio's colours, or those of the painting."""
     home = colours is None
     with st.container(key="drips_home" if home else "drips_page", gap=None):
-        st.iframe(drips_scene(colours, room_for_title=home), height=900 if home else 760, tab_index=-1, alt=t("alt_drips"))
+        st.iframe(drips_scene(colours, room_for_title=home, short=short), height=900 if home else 760, tab_index=-1, alt=t("alt_drips"))
         st.html(touch_script(colours, splash), unsafe_allow_javascript=True)
 
 
@@ -253,14 +272,23 @@ def plans() -> list[dict]:
     return [p for p in api("GET", "/plans") if p["available"]]
 
 
+@st.cache_data(show_spinner=False, ttl=60, max_entries=50)
+def remarks_waiting(account_id: str | None) -> int:
+    """Shown beside the button of the administrator's page."""
+    return sum(not r["handled"] for r in api("GET", "/feedback")) + sum(r["shown"] is None for r in api("GET", "/reviews"))
+
+
 def signed_in() -> bool:
     return bool(getattr(st.user, "is_logged_in", False))
 
 
-def sign_in() -> None:
-    if app_mode() == "local":  # the page was only being previewed (?vitrine=1): open the studio
+def sign_in(entry: dict | None = None) -> None:
+    """entry: the painting the visitor was looking at."""
+    if app_mode() == "local":  # the page was only being previewed (?vitrine=1): open the app
         st.query_params.clear()
-        st.rerun()
+        if entry:
+            look_at(entry)
+        go("home")
     if not hasattr(st.user, "is_logged_in"):  # no [auth] section in .streamlit/secrets.toml
         st.error(t("sign_in_unavailable"))
         return
@@ -281,6 +309,27 @@ def swatch(hex_: str, name: str, big: bool = False) -> str:
     return f'<span class="swatch{" big" if big else ""}">{dab(hex_)}{html.escape(name)}</span>'
 
 
+def number(n: int, hex_: str) -> str:
+    return f'<span class="num" style="--c:{hex_}">{n}</span>'
+
+
+@st.cache_data(show_spinner=False, max_entries=300)
+def numbered_picture(picture: bytes, places: tuple[tuple[int, str, float, float], ...]) -> bytes:
+    """The picture of a step with the number of each colour where it goes."""
+    img = Image.open(io.BytesIO(picture)).convert("RGB")
+    r = max(img.size) * 0.026
+    draw = ImageDraw.Draw(img)
+    font = ImageFont.load_default(size=r * 1.15)
+    for n, hex_, x, y in places:
+        x, y = x * img.width, y * img.height
+        for radius, fill in ((r * 1.12, "#17193A"), (r * 1.04, hex_), (r * 0.8, "#FFFFFF")):
+            draw.ellipse((x - radius, y - radius, x + radius, y + radius), fill=fill)
+        draw.text((x, y), str(n), font=font, fill="#17193A", anchor="mm", stroke_width=max(1, round(r * 0.03)), stroke_fill="#17193A")
+    buf = io.BytesIO()
+    img.save(buf, format="JPEG", quality=90)
+    return buf.getvalue()
+
+
 def card(*rows: tuple[str, str]) -> None:
     """A cream card of 'Label — text' rows (text is escaped)."""
     inner = "<br><br>".join(f"<b>{html.escape(k)}</b> — {html.escape(v)}" for k, v in rows)
@@ -298,10 +347,19 @@ KINDS = ("mountain", "sea", "country", "trees", "sunset", "snow")
 
 @st.cache_data(show_spinner=False, max_entries=200)
 def card_picture(path: str, account_id: str | None) -> bytes:
-    """Every card has the same shape, whatever the painting's."""
+    """Cards of a section have the same shape: landscape, or portrait for upright paintings."""
     img = Image.open(io.BytesIO(fetch_bytes(path))).convert("RGB")
     buf = io.BytesIO()
-    ImageOps.fit(img, (720, 540)).save(buf, format="JPEG", quality=84)
+    ImageOps.fit(img, (720, 960) if img.height > 1.2 * img.width else (720, 540)).save(buf, format="JPEG", quality=84)
+    return buf.getvalue()
+
+
+@st.cache_data(show_spinner=False, max_entries=400)
+def small_picture(path: str, account_id: str | None) -> bytes:
+    img = Image.open(io.BytesIO(fetch_bytes(path))).convert("RGB")
+    img.thumbnail((720, 720))
+    buf = io.BytesIO()
+    img.save(buf, format="JPEG", quality=82)
     return buf.getvalue()
 
 
@@ -317,43 +375,185 @@ def picture_grid(items: list[dict], key: str, card: Callable[[dict], None], per_
                 card(item)
 
 
+COLLECTIONS = ("masters", "dolce_vita", "countryside", "tropical", "classics")  # in the order of the page
+
+
+def gallery_sections(tutorials: list[dict], card: Callable[[dict], None]) -> None:
+    """The old masters and what is coming there, then the easy collections and what is coming there: the two kinds are never mixed.
+    The filter also shows the favourites."""
+    kept = {k: [c for c in tutorials if c.get("collection", "masters") == k] for k in COLLECTIONS}
+    found = [k for k in COLLECTIONS if kept[k]]
+    choices = (["favourites"] if favourites() else []) + (found if len(found) > 1 else [])
+    only = st.pills(t("collection"), choices, format_func=lambda k: t("my_favourites" if k == "favourites" else f"collection_{k}"), key="collection_gallery", label_visibility="collapsed") if choices else None
+    if only == "favourites":
+        liked = favourites()
+        picture_grid([c for c in tutorials if c["painting"] in liked], "gallery_favourites", card)
+        for kind in ("masters", "easy"):
+            coming_grid(tutorials, "liked", kind, liked)
+        return
+    for k in found:
+        if only in (None, k):
+            if len(found) > 1:
+                st.header(t(f"collection_{k}"))
+                st.markdown(t(f"collection_{k}_lead"))
+            picture_grid(kept[k], f"gallery_{k}", card)
+            if k == "masters":
+                coming_grid(tutorials, "gallery", "masters")
+    if only is None:
+        if "masters" not in found:
+            coming_grid(tutorials, "gallery", "masters")
+        coming_grid(tutorials, "gallery", "easy")
+
+
+def favourites() -> set[str]:
+    """Paintings this person likes, with or without a tutorial."""
+    if "favourites" not in ss:
+        ss.favourites = set(api("GET", "/favourites"))
+    return ss.favourites
+
+
+@st.fragment
+def heart(painting: str, title: str, where_: str) -> None:
+    """Only this button is drawn again after a click, not the page."""
+    liked = painting in favourites()
+
+    def switch() -> None:
+        ss.favourites = set(api("DELETE" if liked else "PUT", f"/favourites/{painting}"))
+
+    st.button("", icon=":material/favorite:", key=f"fav_{'on' if liked else 'off'}_{where_}_{painting}", on_click=switch,
+              help=t("favourite_remove" if liked else "favourite_add", title=title))
+
+
 def byline(card: dict) -> str:
     """Painter and date; the museum writes dates in English."""
     return " · ".join(x for x in (card["artist"], museum_date(card["date"], ss.lang)) if x)
 
 
-def tutorial_card(c: dict, choose: Callable[[dict], None]) -> None:
+def tutorial_card(c: dict, visitor: bool = False) -> None:
     st.image(card_picture(f"/catalogue/{c['id']}/image", None), width="stretch", alt=c["title"])
-    pills = f'<span class="pill olive">{t(c["level"])}</span><span class="pill">{t("n_steps", n=c["steps"])}</span>'
+    if not visitor:
+        heart(c["painting"], c["title"], "card")
+    pills = f'<span class="pill">{t("n_steps", n=c["steps"])}</span>'
     st.html(f'<div class="tile"><b>{html.escape(c["title"])}</b><span>{html.escape(byline(c))}</span><div>{pills}</div></div>')
-    label = t("tutorial_locked") if c["locked"] else t("tutorial_open")
-    if st.button(label, key=f"choose_{c['id']}", type="secondary" if c["locked"] else "primary", width="stretch",
-                 disabled=c["locked"], icon=":material/lock:" if c["locked"] else ":material/brush:"):
-        choose(c)
+    resumed = bool(c.get("started")) and not visitor
+    locked = c["locked"] and not visitor  # a visitor signs in first
+    label = t("tutorial_locked" if locked else "tutorial_resume" if resumed else "tutorial_open")
+    if st.button(label, key=f"choose_{c['id']}", type="secondary" if locked else "primary", width="stretch",
+                 disabled=locked, icon=f":material/{'lock' if locked else 'brush' if resumed else 'visibility'}:"):
+        look_at(c) if resumed else peek(c, visitor)
+
+
+@st.cache_data(show_spinner=False, ttl=600, max_entries=80)
+def preview_of(course_id: str, lang: str) -> dict:
+    return api("GET", f"/catalogue/{course_id}/preview", params={"lang": lang})
+
+
+def remember(course_id: str | None) -> None:
+    """A visitor who signs in comes back to the painting they were looking at: signing in reloads the whole page."""
+    value, age = (course_id, 1800) if course_id and course_id.isalnum() else ("", 0)
+    st.html(f"<script>document.cookie = 'tableau={value}; path=/; max-age={age}; samesite=lax'</script>", unsafe_allow_javascript=True)
+
+
+def peek(c: dict, visitor: bool = False) -> None:
+    """The whole painting at a glance, without leaving the page nor starting anything."""
+    @st.dialog(c["title"], width="large")
+    def look() -> None:
+        found = preview_of(c["id"], ss.lang)
+        size = f"{found['width_cm']:g} × {found['height_cm']:g} cm"
+        pills = "".join(f'<span class="pill">{html.escape(x)}</span>' for x in (size, t("n_steps", n=len(found["steps"])), t("n_colours", n=found["colours"])))
+        st.html(f'{pills}<p style="margin:.6rem 0 0">{html.escape(t("peek_brushes", names=", ".join(found["brushes"])))}</p>')
+        with st.container(horizontal=True, vertical_alignment="center"):
+            if visitor:
+                if st.button(t("peek_sign_in"), type="primary", icon=":material/login:"):
+                    sign_in(c)
+                st.caption(t("peek_sign_in_help"))
+            else:
+                if st.button(t("start_painting"), type="primary", icon=":material/brush:", key="peek_start"):
+                    api("PUT", f"/courses/{c['id']}/progress", json={"current_step": 1, "completed_steps": []})
+                    look_at(c)
+                if st.button(t("peek_read"), icon=":material/menu_book:"):
+                    look_at(c)
+        steps = "".join(f'<li><img src="{s["picture"]}" alt="">{s["number"]}. {html.escape(s["title"])}</li>' for s in found["steps"])
+        st.html(f'<ul class="peek">{steps}</ul>')
+        if app_mode() == "public":
+            remember(c["id"] if visitor else None)
+
+    look()
 
 
 COMING = Path(__file__).with_name("static") / "coming"
 
 
-def coming_grid(tutorials: list[dict]) -> None:
-    """The paintings of the bank without a published tutorial: greyed, and nothing to click."""
-    ready = {c["url"] for c in tutorials}
-    cards = [p for p in json.loads((COMING / "cards.json").read_text("utf-8")) if p["url"] not in ready]
+def coming_paintings(tutorials: list[dict]) -> list[dict]:
+    """What has no tutorial yet: the drawn collections first, then the landscapes of the bank."""
+    ready = {c["painting"] for c in tutorials}
+    drawn = [{"painting": p["id"], "picture": f"collections/{p['image']}", "title": p["title"][ss.lang], "about": t(f"collection_{name}"), "collection": name, "upright": True}
+             for name, cards in landing.collections().items() for p in cards]
+    bank = [{"painting": f"met-{p['bank_id']}", "picture": f"coming/{p['bank_id']}.jpg", "title": p["title_fr" if ss.lang == "fr" else "title_en"], "about": byline(p), "collection": "masters", "upright": False}
+            for p in json.loads((COMING / "cards.json").read_text("utf-8"))]
+    return [p for p in drawn + bank if p["painting"] not in ready]
+
+
+def soon_html(p: dict) -> str:
+    picture = landing.locked(f'<img src="app/static/{p["picture"]}" alt="" loading="lazy">', t)
+    return (f'<div class="soon-card{" upright" if p["upright"] else ""}">{picture}'
+            f'<b>{html.escape(p["title"])}</b><span>{html.escape(p["about"])}</span></div>')
+
+
+SOON_AT_ONCE = 8  # the others open on demand, so that the next section stays close
+
+
+def coming_grid(tutorials: list[dict], key: str, kind: str, only: set[str] | None = None, visitor: bool = False) -> None:
+    """One kind of painting at a time, under the tutorials of the same kind: "masters" (the landscapes) or "easy" (the drawn
+    collections). In colour, with a heart for the ones people would like to paint. only: keep these paintings; visitor: just look."""
+    cards = [p for p in coming_paintings(tutorials) if p["upright"] == (kind == "easy") and (only is None or p["painting"] in only)]
     if not cards:
         return
-    tiles = "".join(
-        f'<li><div class="pic"><img src="app/static/coming/{p["bank_id"]}.jpg" alt="" loading="lazy"><span class="lock">{html.escape(t("coming"))}</span></div>'
-        f'<b>{html.escape(p["title_fr" if ss.lang == "fr" else "title_en"])}</b><span>{html.escape(byline(p))}</span></li>' for p in cards)
-    st.html(f'<section class="coming"><h2>{html.escape(t("coming_title"))}</h2><p>{html.escape(t("coming_lead"))}</p><ul>{tiles}</ul></section>')
+    st.html(landing.LOCK_CSS)
+    st.subheader(t(f"coming_{kind}"))
+    st.markdown(t("coming_lead" if visitor else "coming_lead_vote"))
+
+    def grid(group: list[dict], part: str) -> None:
+        with st.container(key=f"flow_{key}_{kind}_{part}"):
+            for p in group:
+                with st.container(key=f"soon_{key}_{p['painting']}", gap=None):
+                    st.html(soon_html(p))
+                    if not visitor:
+                        heart(p["painting"], p["title"], f"soon_{key}")
+
+    grid(cards[:SOON_AT_ONCE], "first")
+    if rest := cards[SOON_AT_ONCE:]:
+        with st.expander(t("coming_more", n=len(rest))):
+            grid(rest, "rest")
 
 
-def landing_gallery() -> None:
-    if tutorials := api("GET", "/catalogue", params={"lang": ss.lang}):
-        st.html(f'<section class="l-section"><h2>{html.escape(t("gallery_title"))}</h2><p>{html.escape(t("gallery_lead"))}</p></section>')
+def public_photo(address: str) -> str:
+    """The photo of a review as a data address; empty when it has none or it cannot be read."""
+    try:
+        return "data:image/jpeg;base64," + base64.b64encode(small_picture(f"/reviews/public/{address}", None)).decode() if address else ""
+    except (httpx.HTTPError, OSError):
+        return ""
+
+
+def landing_masters(tutorials: list[dict]) -> None:
+    """The landscapes that can already be painted, first on the page, then those to come."""
+    if masters := [c for c in tutorials if c.get("collection", "masters") == "masters"]:
+        st.html(f'<section class="l-section"><h2>{html.escape(t("land_masters_title"))}</h2><p>{html.escape(t("land_masters_text"))}</p></section>')
+        picture_grid(masters, "landing", lambda c: tutorial_card(c, visitor=True))
+        coming_grid(tutorials, "landing", "masters", visitor=True)
+
+
+def landing_collection(tutorials: list[dict], name: str) -> None:
+    """The canvases of a collection: those that can already be painted open their preview, the others follow with a padlock."""
+    st.html(landing.LOCK_CSS)
+    with st.container(key=f"flow_landing_{name}"):
         for c in tutorials:
-            c["locked"] = False  # everybody signs in first
-        picture_grid(tutorials, "landing", lambda c: tutorial_card(c, lambda _: sign_in()))
-        coming_grid(tutorials)
+            if c.get("collection") == name:
+                with st.container(key=f"tile_landing_{c['id']}"):
+                    tutorial_card(c, visitor=True)
+        for p in coming_paintings(tutorials):
+            if p["collection"] == name:
+                st.html(soon_html(p))
 
 
 # --------------------------------------------------------------------------- access
@@ -377,8 +577,11 @@ ss.lang = ss.get("lang_switch") or ss.lang
 language_switch()
 
 if (app_mode() == "public" and not signed_in()) or (app_mode() == "local" and "vitrine" in st.query_params):
+    catalogue = api("GET", "/catalogue", params={"lang": ss.lang}) or []
     landing.render(t, plans(), drips, swatch, lambda pid: pigment_name(pid, next(p["name"] for p in pigments() if p["id"] == pid), ss.lang),
-                   lambda bid: t("pencil") if bid == "pencil" else brush_name(bid, next(b["name"] for b in brushes() if b["id"] == bid), ss.lang), ss.lang, sign_in, landing_gallery)
+                   lambda bid: t("pencil") if bid == "pencil" else brush_name(bid, next(b["name"] for b in brushes() if b["id"] == bid), ss.lang), ss.lang, sign_in,
+                   {c.get("collection", "masters") for c in catalogue}, lambda name: landing_collection(catalogue, name), lambda: landing_masters(catalogue),
+                   [r | {"picture": public_photo(r["photo"])} for r in api("GET", "/reviews/public", params={"lang": ss.lang})])
     page_footer()
     st.stop()
 if app_mode() == "public" and not ss.account:
@@ -414,16 +617,27 @@ def course_title(c: dict) -> str:
 def open_course(c: dict) -> None:
     ss.course_id, ss.artwork, ss.materials = c["id"], {"id": c["artwork_id"]}, c["materials"]
     ss.step = api("GET", f"/courses/{c['id']}/progress")["current_step"]
+    ss.overview_of = None  # decided by page_course: every step at a glance until the painting is started
     go("course")
 
 
 with st.sidebar:
-    if ss.account and st.button(t("gallery"), icon=":material/gallery_thumbnail:", key="gallery", width="stretch"):
+    if st.button(t("gallery"), icon=":material/gallery_thumbnail:", key="gallery", width="stretch"):
         ss.artwork, ss.course_id, ss.step = None, None, 1
         go("home")
     if is_admin() and st.button(t("new_painting"), icon=":material/add:", key="new_painting", width="stretch"):
         ss.artwork, ss.course_id, ss.step = None, None, 1
-        go("create" if ss.account else "home")
+        go("create")
+    if st.button(t("works"), icon=":material/wall_art:", key="works", width="stretch"):
+        go("works")
+    if is_admin() and st.button(t("supplies"), icon=":material/shopping_bag:", key="supplies", width="stretch"):
+        go("supplies")
+    if is_admin():
+        waiting = remarks_waiting(ss.account["id"] if ss.account else None)
+        if st.button(t("remarks") + (f" ({waiting})" if waiting else ""), icon=":material/forum:", key="remarks", width="stretch"):
+            go("remarks")
+        if st.button(t("ranking"), icon=":material/favorite:", key="ranking", width="stretch"):
+            go("ranking")
     courses = [c for c in api("GET", "/courses", params={"lang": ss.lang}) if c["status"] == "done"][:12]
     with st.container(key="history", gap=None):
         st.caption(t("my_courses") if courses else t("no_courses"))
@@ -458,9 +672,26 @@ def page_account() -> None:
             st.html(landing.plan_card(plan, t, colour))
             mine = plan["id"] == account["plan"]
             st.button(t("plan_current") if mine else t("plan_soon"), key=f"choose_{plan['id']}", disabled=True, width="stretch")
+    my_feedback()
     st.space("medium")
     if st.button(t("delete_title"), icon=":material/delete:", type="tertiary"):
         confirm_delete()
+
+
+def my_feedback() -> None:
+    """Everything this account has sent, the latest first."""
+    sent = api("GET", "/account/feedback", params={"lang": ss.lang})
+    st.header(t("my_feedback"))
+    entries = [(r["at"], r, t("remarks_step", i=r["step"], title=r["course_title"] or t("course")), t("remarks_handled" if r["handled"] else "my_feedback_waiting")) for r in sent["remarks"]]
+    entries += [(r["at"], r, r["course_title"] or t("course"), f'{landing.FACES[r["rating"]]} {t("review_" + str(r["rating"]))}') for r in sent["reviews"]]
+    if not entries:
+        st.caption(t("my_feedback_none"))
+    for at, r, title, state in sorted(entries, key=lambda e: e[0], reverse=True):
+        with st.container(border=True):
+            st.html(f'<b>{html.escape(title)}</b> <span class="pill">{html.escape(state)}</span>')
+            if r["text"]:
+                st.text(r["text"])
+            st.caption(datetime.fromisoformat(at).strftime("%d/%m/%Y"))
 
 
 def confirm_delete() -> None:
@@ -482,32 +713,29 @@ def paints_button() -> None:
         go("paints")
 
 
-def page_home() -> None:
-    if ss.account:  # not a one-line "x if y else z": Streamlit would print its value, None
-        page_gallery()
-    else:
-        page_create()
-
-
 def page_gallery() -> None:
     """What every signed-in person sees first: the tutorials ready to be painted."""
     drips([])
     st.title(t("gallery_title"))
     st.markdown(t("gallery_lead"))
-    paints_button()
+    if ss.account:
+        paints_button()
     tutorials = api("GET", "/catalogue", params={"lang": ss.lang})
     if not tutorials:
         st.info(t("gallery_empty_admin" if is_admin() else "gallery_empty"), icon=":material/brush:")
-    picture_grid(tutorials, "gallery", lambda c: tutorial_card(c, start_tutorial))
-    coming_grid(tutorials)
+    gallery_sections(tutorials, tutorial_card)
+    if ss.account and "came_back" not in ss:  # just signed in: open the painting they were looking at
+        ss.came_back = True
+        seen = st.context.cookies.get("tableau")
+        if entry := next((c for c in tutorials if c["id"] == seen and not c["locked"] and not c.get("started")), None):
+            peek(entry)
+        elif seen:
+            remember(None)
 
 
-def start_tutorial(entry: dict) -> None:
-    """From the gallery a tutorial always opens on step 1; "my tutorials" resumes where the learner stopped."""
-    c = api("GET", f"/courses/{entry['id']}")
-    progress = api("GET", f"/courses/{c['id']}/progress")
-    api("PUT", f"/courses/{c['id']}/progress", json={"current_step": 1, "completed_steps": progress["completed_steps"]})  # now in "my tutorials"
-    open_course(c)
+def look_at(entry: dict) -> None:
+    """Opens a tutorial without starting it; one already started resumes where the learner stopped."""
+    open_course(api("GET", f"/courses/{entry['id']}"))
 
 
 def page_paints() -> None:
@@ -537,50 +765,258 @@ def bank_card(p: dict) -> None:
 
 
 def page_create() -> None:
-    """Administrators (and the local studio): a painting of the bank, or a picture of one's own."""
-    local = ss.account is None
-    if local:
-        drips()
-        with st.container(key="hero"):
-            st.html(f'<h1 class="hero-title">{html.escape(t("home_title"))}</h1><p class="lead">{html.escape(t("home_lead"))}</p>')
-        upload_form()
-    else:
-        drips([])
-        st.title(t("create_title"))
-        st.markdown(t("create_lead"))
+    """Administrators (and the local studio): choose a painting of the bank."""
+    drips([])
+    st.title(t("create_title"))
+    st.markdown(t("create_lead"))
     if paintings := api("GET", "/bank"):
-        if local:
-            st.subheader(t("bank_title"))
         picture_grid(paintings, "bank", bank_card, per_row=4)
         st.caption(t("bank_credit"))
     else:
         st.info(t("bank_empty"), icon=":material/image:")
-    if not local:
-        st.subheader(t("upload_other"))
-        st.caption(t("upload_rights"))
-        upload_form()
 
 
-def upload_form() -> None:
-    with st.container(key="drop"):
-        st.subheader(t("upload_title"))
-        summary = st.empty()
-        with st.expander(t("my_materials"), icon=":material/palette:"):
-            materials = materials_form()
-        if materials is None:
-            st.warning(t("need_paint_brush"))
+def page_ranking() -> None:
+    """Administrators only: the paintings people like most, to know which tutorial to publish next."""
+    drips([])
+    st.title(t("ranking"))
+    st.markdown(t("ranking_lead"))
+    likes, tutorials = api("GET", "/favourites/count"), api("GET", "/catalogue", params={"lang": ss.lang})
+    known = {p["painting"]: (p["title"], p["about"], f"app/static/{p['picture']}", False) for p in coming_paintings(tutorials)}
+    for c in tutorials:
+        if c["painting"] in likes:
+            picture = base64.b64encode(card_picture(f"/catalogue/{c['id']}/image", None)).decode()
+            known[c["painting"]] = (c["title"], byline(c) or t(f"collection_{c['collection']}"), f"data:image/jpeg;base64,{picture}", True)
+    rows = [(n, *known[p]) for p, n in likes.items() if p in known]
+    if not rows:
+        st.info(t("ranking_none"), icon=":material/favorite:")
+        return
+    st.html('<ol class="rank">' + "".join(
+        f'<li><span class="n">{i}</span><img src="{picture}" alt=""><div><b>{html.escape(title)}</b><br><span class="muted">{html.escape(about)}</span> '
+        f'<span class="pill{" olive" if out else ""}">{html.escape(t("ranking_out" if out else "coming"))}</span></div><span class="likes">{html.escape(t("ranking_likes" if n > 1 else "ranking_like", n=n))}</span></li>'
+        for i, (n, title, about, picture, out) in enumerate(rows, 1)) + "</ol>")
+
+
+def page_works() -> None:
+    """The paintings this person has finished, with the photo they took."""
+    drips([])
+    st.title(t("works"))
+    works = api("GET", "/account/works", params={"lang": ss.lang})
+    st.markdown(t("works_lead" if works else "works_none"))
+    if not works:
+        if st.button(t("gallery"), type="primary", icon=":material/gallery_thumbnail:", key="works_gallery"):
+            go("home")
+        return
+    with st.container(key="flow_works"):
+        for w in works:
+            with st.container(key=f"soon_work_{w['course_id']}"):
+                if w["photo"]:
+                    st.image(fetch_bytes(f"/courses/{w['course_id']}/review/photo?v={w['photo']}"), width="stretch", alt=t("works_alt", title=w["title"]))
+                else:
+                    st.image(small_picture(f"/courses/{w['course_id']}/original", ss.account["id"] if ss.account else None), width="stretch", alt=w["title"])
+                    st.caption(t("works_model"))
+                when = datetime.fromisoformat(w["at"]).strftime("%d/%m/%Y") if w["at"] else ""
+                st.html(f'<div class="tile" style="min-height:0"><b>{html.escape(w["title"])}</b><span>{landing.FACES.get(w["rating"], "")} {html.escape(t("works_done", date=when))}</span></div>')
+                if st.button(t("works_change" if w["photo"] else "works_add"), key=f"photo_{w['course_id']}", icon=":material/add_a_photo:", type="secondary" if w["photo"] else "primary", width="stretch"):
+                    ss[f"changing_review_{w['course_id']}"] = True
+                    c = api("GET", f"/courses/{w['course_id']}")
+                    ss.course_id, ss.artwork, ss.materials, ss.step = c["id"], {"id": c["artwork_id"]}, c["materials"], len(c["steps"])
+                    ss.overview_of, ss.overview = c["id"], False
+                    go("review")
+
+
+def page_supplies() -> None:
+    """Administrators only: the shopping links of the material, not shown to learners yet."""
+    st.title(t("supplies"))
+    st.markdown(t("supplies_lead"))
+    st.caption(t("supplies_how"))
+    items, edited = api("GET", "/supplies", params={"lang": ss.lang}), {}
+    with st.form("supplies_form", border=False):
+        for kind in ("basics", "brushes", "paints"):
+            st.subheader(t(f"supplies_{kind}"))
+            for item in (i for i in items if i["kind"] == kind):
+                with st.container(horizontal=True, vertical_alignment="bottom"):
+                    edited[item["id"]] = st.text_input(item["name"], item["url"], key=f"supply_{item['id']}", placeholder="https://", max_chars=2000).strip()
+                    st.link_button(t("supplies_open"), item["search_url"], icon=":material/search:")
+        saved = st.form_submit_button(t("supplies_save"), type="primary", icon=":material/save:")
+    if saved:
+        if bad := [i["name"] for i in items if edited[i["id"]] and not edited[i["id"]].startswith("https://")]:
+            st.error(t("supplies_bad", names=", ".join(bad)))
         else:
-            ss.materials = materials
-            summary.markdown(":material/check_circle: " + t("materials_summary", level=t(materials["level"]),
-                             paints=len(materials["pigment_ids"]), brushes=len(materials["brush_ids"])))
-        allowed = quota_allows()
-        up = st.file_uploader(t("upload_label"), type=["png", "jpg", "jpeg", "webp"], help=t("upload_help"),
-                              disabled=materials is None or not allowed)
-        st.caption(t("upload_starts"))
-    if up is not None and materials is not None and allowed:  # generation starts right away; leaving the page empties the uploader
-        with st.spinner(t("uploading")):
-            ss.artwork = api("POST", "/artworks", files={"file": (up.name, up.getvalue(), up.type)})
-        start_course(ss.artwork["id"], materials)
+            api("PUT", "/supplies", json={"links": edited})
+            st.success(t("supplies_saved"))
+
+
+def page_remarks() -> None:
+    """What learners did not understand, for the administrator."""
+    drips([])
+    st.title(t("remarks"))
+    st.markdown(t("remarks_lead"))
+    remarks = api("GET", "/feedback", params={"lang": ss.lang})
+    if not remarks:
+        st.info(t("remarks_none"), icon=":material/forum:")
+    for r in remarks:
+        with st.container(border=True, key=f"remark_{r['id']}"):
+            st.subheader(r["course_title"] or t("course"))
+            handled = f'<span class="pill">{t("remarks_handled")}</span>' if r["handled"] else ""
+            st.html(f'<b>{html.escape(t("remarks_step", i=r["step"], title=r["step_title"]))}</b> '
+                    f'<span class="pill olive">{html.escape(t("remark_" + r["reason"]))}</span>{handled}')
+            st.text(r["text"])  # written by a learner: shown as is, never as formatting
+            who = " · ".join(x for x in (r["name"], r["email"], datetime.fromisoformat(r["at"]).strftime("%d/%m/%Y")) if x)
+            st.html(f'<span style="color:{MUTED}">{html.escape(who)}</span>')
+            with st.container(horizontal=True):
+                if r["course_title"] and st.button(t("remarks_open"), key=f"see_{r['id']}", icon=":material/visibility:"):
+                    c = api("GET", f"/courses/{r['course_id']}")
+                    ss.course_id, ss.artwork, ss.materials, ss.step = c["id"], {"id": c["artwork_id"]}, c["materials"], r["step"]
+                    ss.overview_of, ss.overview = c["id"], False
+                    go("course")
+                if st.button(t("remarks_undo" if r["handled"] else "remarks_done"), key=f"handle_{r['id']}", icon=":material/undo:" if r["handled"] else ":material/check:"):
+                    api("PUT", f"/feedback/{r['id']}", json={"handled": not r["handled"]})
+                    remarks_waiting.clear()
+                    st.rerun()
+                if r["handled"] and st.button(t("remarks_delete"), key=f"erase_{r['id']}", icon=":material/delete:", type="tertiary"):
+                    api("DELETE", f"/feedback/{r['id']}")
+                    st.rerun()
+
+
+def page_reviews() -> None:
+    """In the page of the remarks: what painters say once they have finished, and what the public page shows of it."""
+    st.header(t("reviews"))
+    st.markdown(t("reviews_lead"))
+    reviews = api("GET", "/reviews", params={"lang": ss.lang})
+    if not reviews:
+        st.info(t("reviews_none"), icon=":material/reviews:")
+
+    def choose(r: dict, shown: bool) -> None:
+        api("PUT", f"/reviews/{r['id']}", json={"shown": shown})
+        remarks_waiting.clear()
+        st.rerun()
+
+    for r in reviews:
+        with st.container(border=True, key=f"review_{r['id']}"):
+            st.subheader(r["course_title"] or t("course"))
+            state = f'<span class="pill olive">{t("reviews_shown")}</span>' if r["shown"] else ""
+            st.html(f'{landing.FACES[r["rating"]]} <b>{html.escape(t("review_" + str(r["rating"])))}</b> {state}')
+            if r["text"]:
+                st.text(r["text"])  # written by a learner: shown as is, never as formatting
+            if r["photo"]:
+                st.image(fetch_bytes(f"/reviews/{r['id']}/photo?v={r['photo']}"), width=320, alt=t("works_alt", title=r["course_title"]))
+                st.caption(t("reviews_photo_yes" if r["photo_public"] else "reviews_photo_no"))
+            who = " · ".join(x for x in (r["name"], r["email"], datetime.fromisoformat(r["at"]).strftime("%d/%m/%Y")) if x)
+            st.html(f'<span style="color:{MUTED}">{html.escape(who)}</span>')
+            can_show = r["public"] and bool(r["text"] or r["photo"] and r["photo_public"])
+            if not can_show:
+                st.caption(t("reviews_no_text" if r["public"] else "reviews_private"))
+            with st.container(horizontal=True):
+                if can_show and not r["shown"] and st.button(t("reviews_show"), key=f"show_{r['id']}", icon=":material/public:"):
+                    choose(r, True)
+                if r["shown"] is not False and st.button(t("reviews_hide"), key=f"hide_{r['id']}", icon=":material/visibility_off:"):
+                    choose(r, False)
+                if r["shown"] is False and st.button(t("remarks_delete"), key=f"erase_review_{r['id']}", icon=":material/delete:", type="tertiary"):
+                    api("DELETE", f"/reviews/{r['id']}")
+                    st.rerun()
+
+
+def finish_painting(c: dict) -> None:
+    """Not every step is ticked: one button says the painting is finished, then the review and the photo open."""
+    with st.container(border=True, key="review_invite"):
+        st.subheader(t("review_not_yet"))
+        st.markdown(t("review_not_yet_lead"))
+        if st.button(t("review_finish"), type="primary", icon=":material/done_all:", key="review_finish"):
+            save_progress(c, len(c["steps"]), {s["number"] for s in c["steps"]})
+            go("review")
+
+
+def page_review() -> None:
+    """The review and the photo of one painting, beside its model."""
+    c = api("GET", f"/courses/{ss.course_id}", params={"lang": ss.lang})
+    if st.button(t("review_back"), icon=":material/arrow_back:", key="review_back"):
+        go("course")
+    st.title(course_title(c))
+    left, right = st.columns([1, 2], gap="large")
+    left.image(small_picture(f"/courses/{c['id']}/original", ss.account["id"] if ss.account else None), width="stretch", alt=t("alt_original"))
+    with right:
+        done = api("GET", f"/courses/{c['id']}/progress")["completed_steps"]
+        if len(done) == len(c["steps"]):
+            review_form(c)
+        else:
+            finish_painting(c)
+
+
+def review_form(c: dict) -> None:
+    """Once every step is ticked: is the painter happy, a few words, and the photo of the painting."""
+    mine = api("GET", f"/courses/{c['id']}/review")
+    with st.container(border=True, key="review"):
+        st.subheader(t("review_title"))
+        changing = f"changing_review_{c['id']}"
+        if mine and mine["photo"]:
+            st.image(fetch_bytes(f"/courses/{c['id']}/review/photo?v={mine['photo']}"), width=320, alt=t("works_alt", title=course_title(c)))
+        if mine and not ss.get(changing):
+            st.markdown(f"{landing.FACES[mine['rating']]} {t('review_thanks')}")
+            with st.container(horizontal=True):
+                if not mine["photo"] and st.button(t("works_add"), icon=":material/add_a_photo:", type="primary", key="photo_later"):
+                    ss[changing] = True
+                    st.rerun()
+                if st.button(t("review_change"), icon=":material/edit:", type="tertiary"):
+                    ss[changing] = True
+                    st.rerun()
+                if mine["photo"] and st.button(t("photo_remove"), icon=":material/delete:", type="tertiary"):
+                    api("DELETE", f"/courses/{c['id']}/review/photo")
+                    st.rerun()
+            return
+        old = mine or {"rating": None, "text": "", "public": False, "photo_public": False}
+        with st.form(f"review_form_{c['id']}", border=False):
+            st.markdown(f"**{t('photo_title')}**  \n{t('photo_lead')}")
+            photo = st.file_uploader(t("photo_label"), type=["jpg", "jpeg", "png", "webp"], max_upload_size=12, key=f"photo_file_{c['id']}", help=t("photo_help"))
+            st.markdown(f"**{t('review_question')}**")
+            face = st.feedback("faces", key=f"face_{c['id']}", default=old["rating"] - 1 if old["rating"] else None)
+            st.caption(t("review_scale"))
+            text = st.text_area(t("review_text"), value=old["text"], placeholder=t("review_hint"), max_chars=600, key=f"review_text_{c['id']}")
+            public = st.checkbox(t("review_public"), value=old["public"], key=f"review_public_{c['id']}")
+            photo_public = st.checkbox(t("photo_public"), value=old["photo_public"], key=f"photo_public_{c['id']}")
+            sent = st.form_submit_button(t("review_send"), icon=":material/send:")
+        if sent and face is None:
+            st.warning(t("review_rate_first"))
+        elif sent:
+            api("PUT", f"/courses/{c['id']}/review", json={"rating": face + 1, "text": text, "public": public, "photo_public": public and photo_public, "lang": ss.lang})
+            remarks_waiting.clear()
+            if photo is not None and not send_photo(c["id"], photo):
+                return
+            ss[changing] = False
+            st.rerun()
+
+
+def send_photo(course_id: str, photo) -> bool:
+    """The server checks the file and makes a new picture of it. Says why when it refuses."""
+    with st.spinner(t("photo_sending")):
+        try:
+            r = httpx.request("PUT", f"{API_URL}/courses/{course_id}/review/photo", timeout=120, headers=account_headers(),
+                              files={"file": ("photo", photo.getvalue(), "application/octet-stream")})
+        except httpx.HTTPError:
+            st.error(t("backend_down"))
+            return False
+    if r.status_code != 200:
+        st.error(t({413: "photo_too_large", 422: "photo_bad", 429: "photo_too_many"}.get(r.status_code, "photo_failed")))
+        return False
+    return True
+
+
+def remark_form(c: dict, step: int) -> None:
+    """For a learner who is stuck: a few words on this step, sent to the administrator."""
+    key = f"{c['id']}_{step}"
+    with st.expander(t("remark"), icon=":material/help:"):
+        with st.form(f"remark_form_{key}", border=False, clear_on_submit=True):
+            reason = st.pills(t("remark_reason"), ("instructions", "colours", "picture", "other"), format_func=lambda k: t(f"remark_{k}"), key=f"reason_{key}")
+            text = st.text_area(t("remark_text"), placeholder=t("remark_hint"), max_chars=1000, key=f"remark_text_{key}").strip()
+            if ss.account:
+                st.caption(t("remark_privacy"))
+            sent = st.form_submit_button(t("remark_send"), icon=":material/send:")
+        if sent and not text:
+            st.warning(t("remark_empty"))
+        elif sent:
+            api("POST", f"/courses/{c['id']}/feedback", json={"step": step, "reason": reason or "other", "text": text, "lang": ss.lang})
+            remarks_waiting.clear()
+            st.success(t("remark_sent"))
 
 
 def start_course(artwork_id: str, materials: dict, reuse_pictures: bool = True) -> None:
@@ -600,7 +1036,7 @@ def page_materials() -> None:
     again = bool(ss.course_id) and st.toggle(t("redo_pictures"), help=t("redo_pictures_help"))
     with st.container(horizontal=True):
         if st.button(t("back"), icon=":material/arrow_back:"):
-            go("course" if ss.course_id else "create" if ss.account else "home")
+            go("course" if ss.course_id else "create")
         if st.button(t("create_course"), type="primary", icon=":material/auto_awesome:", disabled=materials is None or not allowed):
             ss.materials = materials
             start_course(ss.artwork["id"], materials, reuse_pictures=not again)
@@ -654,31 +1090,14 @@ def paints_form(before: list[str] | None) -> list[str]:
     return chosen
 
 
-def difficulty_line(d: dict | None, legacy: str) -> None:
-    """Difficulty out of 5 (1-2 beginner, 3 intermediate, 4-5 experienced) on one line."""
-    if not d:
-        st.html(f'<span class="pill olive">{t(legacy)}</span>')
-        return
-    dots = "".join(f'<i class="dot{" on" if i < d["score"] else ""}"></i>' for i in range(5))
-    label = t("difficulty_label", score=d["score"], level=t("lvl_" + d["level"]))
-    st.html(f'<div style="display:flex;align-items:center;gap:.8rem;flex-wrap:wrap"><b>{html.escape(t("difficulty_title"))}</b>'
-            f'<span class="dots" role="img" aria-label="{html.escape(label)}">{dots}</span>'
-            f'<span class="pill olive">{html.escape(t("lvl_" + d["level"]))}</span></div>')
-
-
 def analysis_details(a: dict) -> None:
     """Everything the analysis found, for the curious: hidden by default."""
-    difficulty_line(a.get("difficulty_score"), a["difficulty"])
     one, two = st.columns(2, gap="large")
     with one:
         st.markdown(f"**{t('suggested_order')}**")
         st.markdown("\n".join(f"{i}. {o}" for i, o in enumerate(a["painting_order"], 1)))
         st.markdown(f"**{t('techniques')}**")
         st.markdown("\n".join(f"- {x}" for x in a["techniques"]))
-        reasons = (a.get("difficulty_score") or {}).get("reasons")
-        if reasons:
-            st.markdown(f"**{t('difficulty_why')}**")
-            st.markdown("\n".join(f"- {r}" for r in reasons))
     with two:
         for key, field in (("composition", "composition"), ("background", "background"), ("middle_ground", "middle_ground"),
                            ("foreground", "foreground"), ("light", "lighting"), ("shadows", "shadows"),
@@ -753,38 +1172,49 @@ def wait_for_course(course_id: str) -> dict:
     return c
 
 
-def mix_row(mixes: list[dict]) -> None:
+def mix_row(mixes: list[tuple[dict, dict]]) -> None:
     """The mixes of a step side by side, on as many equal columns as fit (they stack on a phone)."""
     per_row = 3 if len(mixes) in (3, 5, 6) else 4 if len(mixes) > 3 else 2
     for start in range(0, len(mixes), per_row):
         for i, (col, m) in enumerate(zip(st.columns(per_row), mixes[start:start + per_row], strict=False), start):
             with col, st.container(key=f"mix_{i}", height="stretch"):
-                mix_card(m)
+                mix_card(*m)
 
 
-def mix_card(m: dict) -> None:
+def dose_html(m: dict, colour: dict) -> str:
+    """What the amounts are for, then each paint with a dab that grows with the amount."""
+    most = max(colour["volumes"], default=1)
+    lines = "".join(f'<li style="--k:{max(.3, (ml / most) ** (1 / 3)):.2f}"><span>{dab(p["display_hex"])}</span>{html.escape(text)}</li>'
+                    for p, text, ml in zip(m["components"], colour["amounts"], colour["volumes"], strict=True))
+    return f'<div class="dose"><b>{html.escape(colour["scope"])}</b><ul>{lines}</ul></div>' if lines else ""
+
+
+def mix_card(m: dict, colour: dict) -> None:
+    """A colour used for the first time shows how much to prepare; later on, the pot is ready."""
     conf = t(f"conf_{m['confidence']}")
-    parts = "".join(swatch(c["display_hex"], f'{pigment_name(c["pigment_id"], c["name"], ss.lang)} × {c["parts"]}')
-                    for c in m["components"])
-    st.markdown(
-        f'<div>{swatch(m["target_hex"], m["target_name"].capitalize(), big=True)}'
-        f' <span class="pill{" olive" if m["confidence"] == "high" else ""}">{conf}</span><br>{parts}</div>',
-        unsafe_allow_html=True,
-    )
+    name = f'<span class="swatch big">{dab(m["target_hex"])}<span>{number(colour["number"], m["target_hex"])} {html.escape(m["target_name"].capitalize())}</span></span>'
+    pill = f'<span class="pill{" olive" if m["confidence"] == "high" else ""}">{conf}</span><br>' if colour["first"] or not m["components"] else ""
+    dose, reuse = dose_html(m, colour), f'<p class="reuse">{html.escape(colour["reuse"])}</p>'
+    st.html(f'<div>{name}{pill}{dose if colour["first"] else ""}{reuse}</div>')
     with st.expander(t("adjust")):
-        st.markdown(m["proportions"])
+        if not colour["first"]:
+            st.html(dose)
+        if len(m["components"]) != 1:
+            st.markdown(f"**{t('exact_parts')}:** {m['proportions']}")
+            if m["components"]:
+                st.caption(t("exact_parts_help"))
         st.markdown(f"**{t('lighter')}:** {m['how_to_lighten']}\n\n**{t('darker')}:** {m['how_to_darken']}\n\n"
                     f"**{t('warmer_cooler')}:** {m['warm_cool']}\n\n**{t('less_vivid')}:** {m['reduce_saturation']}")
         for n in m["notes"]:
             st.caption("• " + n)
 
 
-def course_pdf(course_id: str):
+def course_pdf(course_id: str, file: str = "export", **options: str):
     """Deferred download: the PDF is only built when the button is clicked."""
     headers, lang = account_headers(), ss.lang  # read now: the click runs build() outside the visitor's session
 
     def build() -> bytes:
-        r = httpx.get(f"{API_URL}/courses/{course_id}/export.pdf", params={"lang": lang}, timeout=120, headers=headers)
+        r = httpx.get(f"{API_URL}/courses/{course_id}/{file}.pdf", params={"lang": lang, **options}, timeout=120, headers=headers)
         r.raise_for_status()
         return r.content
     return build
@@ -792,6 +1222,64 @@ def course_pdf(course_id: str):
 
 def save_progress(c: dict, step: int, done: set[int]) -> None:
     api("PUT", f"/courses/{c['id']}/progress", json={"current_step": step, "completed_steps": sorted(done)})
+
+
+def start_painting(c: dict) -> None:
+    save_progress(c, 1, set())  # now in "my courses"
+    ss.step, ss.overview = 1, False
+    st.rerun()
+
+
+def stop_dialog(c: dict) -> None:
+    @st.dialog(t("stop_painting"))
+    def ask() -> None:
+        st.write(t("stop_text"))
+        if st.button(t("stop_confirm"), type="primary"):
+            api("DELETE", f"/courses/{c['id']}/progress")
+            ss.step, ss.overview = 1, True
+            st.rerun()
+
+    ask()
+
+
+def steps_overview(c: dict, done: set[int]) -> None:
+    """Every step at a glance: the pictures in order, each with its title."""
+    st.header(t("all_steps"))
+    st.markdown(t("all_steps_lead"))
+    upright = c["materials"]["canvas_height_cm"] > 1.2 * c["materials"]["canvas_width_cm"]
+    per_row = 4 if upright else 3
+    steps = c["steps"]
+    for start in range(0, len(steps), per_row):
+        for col, s in zip(st.columns(per_row, gap="medium"), steps[start:start + per_row], strict=False):
+            with col, st.container(key=f"tile_step_{s['number']}", height="stretch"):
+                if s["stage_image"]:
+                    st.image(small_picture(f"/courses/{c['id']}/files/{s['stage_image']}", ss.account["id"] if ss.account else None), width="stretch", alt=t("alt_stage", n=s["number"]))
+                st.html(f'<div class="tile"><b>{"✓ " if s["number"] in done else ""}{s["number"]}. {html.escape(s["title"])}</b></div>')
+                if st.button(t("see_step", i=s["number"]), key=f"see_step_{s['number']}", width="stretch"):
+                    ss.step, ss.overview = s["number"], False
+                    st.rerun()
+
+
+def step_picture(c: dict, s: dict) -> None:
+    """The picture of the step, with the numbers of its colours unless the painter hides them."""
+    picture = fetch_bytes(f"/courses/{c['id']}/files/{s['stage_image']}")
+    places = api("GET", f"/courses/{c['id']}/markers", params={"step": s["number"]}) if s["colours"] else []
+    shown = bool(places) and ss.get("show_numbers", True)
+    if shown:
+        picture = numbered_picture(picture, tuple((m["number"], c["palette_mixes"][m["key"]]["target_hex"], m["x"], m["y"]) for m in places))
+    with st.container(key="canvas"):
+        st.image(picture, width="stretch", alt=t("alt_stage", n=s["number"]))
+    if places:
+        st.toggle(t("show_numbers"), value=True, key="show_numbers", persist_state="session")
+    elif s["colours"]:
+        st.caption(t("numbers_none"))
+
+
+def instructions_html(c: dict, s: dict) -> str:
+    """What to do, with the number of each colour right after its name."""
+    hexes = {x["number"]: c["palette_mixes"][x["key"]]["target_hex"] for x in s["colours"]}
+    lines = ("".join(html.escape(text) + (f" {number(n, hexes[n])}" if n else "") for text, n in parts) for parts in s["numbered_instructions"])
+    return f'<ul class="do-list">{"".join(f"<li>{line}</li>" for line in lines)}</ul>'
 
 
 def publication_bar(c: dict) -> None:
@@ -833,6 +1321,16 @@ def publish_dialog(c: dict) -> None:
     ask()
 
 
+def print_choice(c: dict) -> None:
+    """The finished painting alone, in the size of an ordinary frame."""
+    with st.popover(t("print"), icon=":material/imagesmode:"):
+        st.markdown(t("print_lead"))
+        size = st.segmented_control(t("print_size"), ["13x18", "a4", "30x40"], default="a4", required=True, format_func=lambda x: t(f"print_{x}"), key="print_size")
+        st.download_button(t("print_download"), data=course_pdf(c["id"], "print", size=size), file_name=f"{t('print_file')}-{size}-{c['id'][:8]}.pdf",
+                           mime="application/pdf", icon=":material/download:", type="primary", on_click="ignore")
+        st.caption(t("print_help"))
+
+
 def page_course() -> None:
     c = wait_for_course(ss.course_id)
     mine = c["owner"] is not None or ss.account is None  # otherwise a learner in a tutorial of the gallery
@@ -860,35 +1358,74 @@ def page_course() -> None:
     done = set(progress["completed_steps"])
 
     drips([a["hex"] for a in c["analysis"]["dominant_colors"]], splash=False)
+    # Looking at a tutorial records nothing: a painting starts when the painter says so.
+    started = progress["started"]
+    if ss.get("overview_of") != c["id"]:
+        ss.overview_of, ss.overview = c["id"], not started
+    with st.container(horizontal=True):
+        if not ss.overview and st.button(t("back_steps"), icon=":material/arrow_back:", key="back_steps"):
+            ss.overview = True
+            st.rerun()
+        if st.button(t("back_gallery"), icon=":material/arrow_back:" if ss.overview else ":material/gallery_thumbnail:", key="back_gallery", type="secondary" if ss.overview else "tertiary"):
+            go("home")
     st.title(course_title(c))
     if card_ := c["published"]:
         st.caption(byline(card_))
     if mine and ss.account and is_admin():
         publication_bar(c)
-    st.download_button(
-        t("download_pdf"), data=course_pdf(c["id"]), file_name=f"{t('course').lower()}-{c['id'][:8]}.pdf",
-        mime="application/pdf", icon=":material/print:", on_click="ignore", help=t("pdf_help"),
-    )
-    st.progress(len(done) / n, text=t("progress", done=len(done), n=n))
+    with st.container(horizontal=True):
+        st.download_button(
+            t("download_pdf"), data=course_pdf(c["id"]), file_name=f"{t('course').lower()}-{c['id'][:8]}.pdf",
+            mime="application/pdf", icon=":material/print:", on_click="ignore", help=t("pdf_help"),
+        )
+        if c.get("tracing"):
+            st.download_button(
+                t("download_tracing"), data=course_pdf(c["id"], "tracing"), file_name=f"{t('download_tracing').split(' (')[0].lower().replace(' ', '-')}-{c['id'][:8]}.pdf",
+                mime="application/pdf", icon=":material/draw:", on_click="ignore", help=t("tracing_help"))
+        print_choice(c)
+        if st.button(t("review_open"), icon=":material/add_a_photo:", key="review_open"):
+            go("review")
+    if started:
+        st.progress(len(done) / n, text=t("progress", done=len(done), n=n))
+    else:
+        with st.container(horizontal=True, vertical_alignment="center", key="looking"):
+            st.markdown(t("looking"))
+            if st.button(t("start_painting"), type="primary", icon=":material/brush:", key="start_top"):
+                start_painting(c)
 
-    picked = st.segmented_control(
-        t("step_of", i=ss.step, n=n), list(range(1, n + 1)), default=ss.step, key=f"nav_{c['id']}_{ss.step}",
-        format_func=lambda i: f"✓ {i}" if i in done else str(i),
-    )
-    if picked and picked != ss.step:
-        ss.step = picked
-        save_progress(c, picked, done)
+    def turn_to(step: int) -> None:
+        ss.step, ss.overview = step, False
+        if started:
+            save_progress(c, step, done)
         st.rerun()
 
+    with st.container(horizontal=True, vertical_alignment="bottom"):
+        picked = st.segmented_control(
+            t("step_of", i=ss.step, n=n), list(range(1, n + 1)), default=None if ss.overview else ss.step, key=f"nav_{c['id']}_{ss.step}_{ss.overview}",
+            format_func=lambda i: f"✓ {i}" if i in done else str(i), label_visibility="collapsed" if ss.overview else "visible",
+        )
+        if not ss.overview:
+            if st.button(t("previous"), icon=":material/arrow_back:", key="previous_top", disabled=ss.step == 1):
+                turn_to(ss.step - 1)
+            if st.button(t("next"), icon=":material/arrow_forward:", key="next_top", disabled=ss.step == n):
+                turn_to(ss.step + 1)
+    if picked and (ss.overview or picked != ss.step):
+        turn_to(picked)
+    if ss.overview:
+        steps_overview(c, done)
+        with st.expander(t("more_analysis"), icon=":material/search:"):
+            analysis_details(c["analysis"])
+        return
+
     # Large illustration first (what the canvas should look like), instructions beside it.
-    left, right = st.columns([3, 2], gap="large")
+    upright = c["materials"]["canvas_height_cm"] > 1.2 * c["materials"]["canvas_width_cm"]
+    drawn = c["generated_by"].get("reconstruction") == "drawn"
+    left, right = st.columns([2, 3] if upright else [3, 2], gap="large")
     with left:
         tab1, tab2 = st.tabs([t("this_step"), t("original")])
         with tab1:
             if s["stage_image"]:
-                with st.container(key="canvas"):
-                    st.image(fetch_bytes(f"/courses/{c['id']}/files/{s['stage_image']}"), width="stretch",
-                             alt=t("alt_stage", n=s["number"]))
+                step_picture(c, s)
             if parts := s.get("substeps"):
                 st.subheader(t("picture_by_picture"))
                 with st.container(key="substeps"):
@@ -898,9 +1435,9 @@ def page_course() -> None:
                         col.markdown(f"**{k}.** {p['text']}")
             if s.get("stage_source") == "mock_reconstruction":
                 st.warning(t("preview_warning"), icon=":material/info:")
-            elif s.get("stage_position") == -1:
+            elif s.get("stage_position") == -1 and not drawn:
                 st.caption(t("sketch_caption"))
-            st.caption(t("disclaimer"))
+            st.caption(c["reconstruction_disclaimer"] if drawn else t("disclaimer"))
         with tab2:
             st.image(fetch_bytes(f"/courses/{c['id']}/original"), width="stretch", alt=t("alt_original"))
             if (card_ or {}).get("credit"):
@@ -918,9 +1455,10 @@ def page_course() -> None:
         st.markdown(s["objective"])
         st.caption(f":material/location_on: {s['area']}")
         st.subheader(t("what_to_do"))
-        st.markdown("\n".join(f"{i}. {x}" for i, x in enumerate(s["instructions"], 1)))
-    if mixes := [c["palette_mixes"][k] for k in s["color_keys"] if k in c["palette_mixes"]]:
+        st.html(instructions_html(c, s))
+    if mixes := [(c["palette_mixes"][x["key"]], x) for x in s["colours"]]:
         st.subheader(t("colours_to_mix"))
+        st.caption(t("mixes_lead"))
         mix_row(mixes)
     card((t("you_should_see"), s["expected_result"]))
     if s.get("wait"):
@@ -931,29 +1469,35 @@ def page_course() -> None:
             st.markdown(f"**{t('mistakes')}**")
             st.markdown("\n".join(f"- {m}" for m in s["common_mistakes"]))
 
-    is_done = st.checkbox(t("finished_step"), value=s["number"] in done, key=f"done_{c['id']}_{s['number']}")
-    if is_done != (s["number"] in done):
-        save_progress(c, ss.step, (done | {s["number"]}) if is_done else (done - {s["number"]}))
-        st.rerun()
+    if c.get("collection", "masters") == "masters":
+        remark_form(c, s["number"])
+
+    if started:
+        is_done = st.checkbox(t("finished_step"), value=s["number"] in done, key=f"done_{c['id']}_{s['number']}")
+        if is_done != (s["number"] in done):
+            save_progress(c, ss.step, (done | {s["number"]}) if is_done else (done - {s["number"]}))
+            st.rerun()
+    if len(done) == n:
+        review_form(c)
+    elif ss.step == n:
+        finish_painting(c)
 
     with st.container(horizontal=True):
         if st.button(t("previous"), icon=":material/arrow_back:", disabled=ss.step == 1):
-            ss.step -= 1
-            save_progress(c, ss.step, done)
-            st.rerun()
+            turn_to(ss.step - 1)
         if st.button(t("next"), icon=":material/arrow_forward:", type="primary", disabled=ss.step == n):
-            ss.step += 1
-            save_progress(c, ss.step, done)
-            st.rerun()
-        if st.button(t("change_paints" if mine else "change_my_paints"), icon=":material/palette:"):
+            turn_to(ss.step + 1)
+        if not (mine and drawn) and st.button(t("change_paints" if mine else "change_my_paints"), icon=":material/palette:"):
             ss.materials = c["materials"]
             go("materials" if mine else "paints")
+        if started and st.button(t("stop_painting"), icon=":material/close:", type="tertiary"):
+            stop_dialog(c)
     with st.expander(t("more_analysis"), icon=":material/search:"):
         analysis_details(c["analysis"])
 
 
-if (ss.page in ("materials", "course") and not ss.artwork or ss.page in ("account", "paints") and not ss.account
-        or ss.page in ("materials", "create") and not is_admin()):
+if (ss.page in ("materials", "course", "review") and not ss.artwork or ss.page in ("account", "paints") and not ss.account
+        or ss.page in ("materials", "create", "supplies", "remarks", "ranking") and not is_admin()):
     ss.page = "home"
 # On a page change, clear the previous page first: otherwise its faded content stays below the new one
 # for as long as the new page is busy (tutorial being generated).
@@ -963,8 +1507,8 @@ if ss.get("shown_page") != ss.page:
     body.empty()
     time.sleep(0.1)
 with body.container():
-    {"home": page_home, "materials": page_materials, "course": page_course, "account": page_account,
-     "create": page_create, "paints": page_paints}[ss.page]()
+    {"home": page_gallery, "works": page_works, "ranking": page_ranking, "materials": page_materials, "course": page_course, "review": page_review, "account": page_account,
+     "create": page_create, "paints": page_paints, "supplies": page_supplies, "remarks": lambda: (page_remarks(), page_reviews())}[ss.page]()
 page_footer()
 
 # Last, because each one can take a second on a server that has just started: the page never waits for them.

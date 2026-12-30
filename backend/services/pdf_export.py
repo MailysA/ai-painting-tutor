@@ -2,7 +2,7 @@
 
 Layout:
 1. Cover: the original painting, the user's paints and brushes, the colours of the painting.
-2. Colour mixes: one line per colour (swatch, the mix drawn as a sum of paint dots, how to adjust).
+2. Colour mixes: one line per colour (swatch, the paints to put on the palette, how to adjust).
 3. Steps: one line per step (illustration, area and tools, mixes, instructions, a box to tick).
 
 All texts come from the saved course, so the PDF is in the course's language.
@@ -16,8 +16,8 @@ from pathlib import Path
 from fpdf import FPDF
 from PIL import Image
 
-from backend.schemas.course import Course, CourseStep, MixRecipe
-from backend.services import knowledge, storage
+from backend.schemas.course import Course, CourseStep, MixRecipe, StepColour
+from backend.services import knowledge, markers, storage
 from backend.services.texts import tr
 
 # fontTools logs every font subset at INFO level.
@@ -35,7 +35,6 @@ CONTENT_W = PAGE_W - 2 * MARGIN
 BODY_BOTTOM = PAGE_H - 14.0  # leaves room for the footer
 PAD = 2.0
 PT = 0.3528  # mm per point
-MAX_DOTS = 6  # a paint with more parts is drawn as one dot with "×N"
 
 # (regular, bold, italic). The first one found is used; otherwise the PDF core font is used and
 # characters outside Latin-1 are replaced.
@@ -62,6 +61,7 @@ class CoursePDF(FPDF):
     def __init__(self, footer_text: str, lang: str):
         super().__init__(orientation="L", unit="mm", format="A4")
         self.lang = lang
+        self.tracing_sheet = False
         self.footer_text = footer_text
         self.set_margins(MARGIN, MARGIN, MARGIN)
         self.set_auto_page_break(False)
@@ -104,61 +104,32 @@ class CoursePDF(FPDF):
         self.set_line_width(0.25)
         self.ellipse(x, y, d, d, "FD")
 
-    def equation(self, x: float, y: float, w: float, mx: "MixRecipe", s: float = 1.0, draw: bool = True,
-                 names: bool = True) -> float:
-        """A mix drawn as a sum: one dot per part of each paint (a big dot with "×N" when there are
-        many), "+" between paints, "=" and the target colour. Short paint names under the dots,
-        so the right tube is used. Wraps onto several lines; returns the height."""
-        d = 3.6 * s  # dot diameter
-        gap = 0.9 * s
-        name_size = 5.6 * s
-        sign_w = 4.2 * s
-        groups: list[tuple[float, list[str], str, int]] = []  # (width, dot colours, name, parts)
-        self.font(name_size)
-        for c in mx.components:
-            n_dots = c.parts if c.parts <= MAX_DOTS else 1
-            dots_w = n_dots * d + (n_dots - 1) * gap + (self.get_string_width(f"×{c.parts}") + 1 if c.parts > MAX_DOTS else 0)
-            name_w = min(22 * s, self.get_string_width(self.clean(c.name)) + 1) if names else 0
-            groups.append((max(dots_w, name_w), [c.display_hex] * n_dots, c.name, c.parts))
-        target_d = d * 1.7
-        row_h = target_d + (name_size * PT * 2.7 if names else 0) + 1
-        cx, cy = x, y
-        items: list[tuple[str, object]] = []
-        for i, g in enumerate(groups):
-            items.append(("group", g))
-            items.append(("sign", "+" if i < len(groups) - 1 else "="))
-        items.append(("target", None))
-        for kind, item in items:
-            iw = item[0] if kind == "group" else sign_w if kind == "sign" else target_d
-            if cx + iw > x + w and cx > x:
-                cx, cy = x, cy + row_h
-            mid = cy + target_d / 2
-            if kind == "group":
-                gw, colours, name, parts = item
-                dx = cx
-                for hex_ in colours:
-                    if draw:
-                        self.swatch(dx, mid - d / 2, d, hex_)
-                    dx += d + gap
-                if parts > MAX_DOTS and draw:
-                    self.font(7.5 * s, "B")
-                    self.set_xy(dx - gap + 0.4, mid - 2 * s)
-                    self.cell(10, 4 * s, f"×{parts}")
-                if names and draw:
-                    self.block(cx - 0.5, mid + d / 2 + 0.6, gw + 1, name, name_size, "", MUTED, align="L")
-            elif kind == "sign":
-                if draw:
-                    self.font(10 * s, "B", OLIVE)
-                    self.set_xy(cx, mid - 2.4 * s)
-                    self.cell(sign_w, 4.8 * s, item, align="C")
-            elif draw:
-                self.swatch(cx, cy, target_d, mx.target_hex)
-            cx += iw + 1.2 * s
-        if not mx.components:
+    def number(self, cx: float, cy: float, n: int, d: float = 4.6) -> None:
+        """The number of a colour, as on the pots of a paint-by-numbers set."""
+        self.set_fill_color(255, 255, 255)
+        self.set_draw_color(*CHARCOAL)
+        self.set_line_width(0.3)
+        self.ellipse(cx - d / 2, cy - d / 2, d, d, "FD")
+        self.font(d / PT * 0.55, "B")
+        self.set_xy(cx - d, cy - d / 2)
+        self.cell(2 * d, d, str(n), align="C")
+
+    def blobs(self, x: float, y: float, w: float, mx: "MixRecipe", colour: "StepColour | None", s: float = 1.0, draw: bool = True) -> float:
+        """The paints of a mix, one per line: a blob that grows with the amount, and the amount in words."""
+        if not mx.components or colour is None:
             return self.block(x, y, w, mx.proportions, 7.5 * s, "I", MUTED, draw=draw)
-        return cy - y + row_h
+        widest, h = 4.6 * s, 0.0
+        for c, text, ml in zip(mx.components, colour.amounts, colour.volumes, strict=True):
+            d = max(1.1 * s, widest * (ml / max(colour.volumes)) ** (1 / 3))
+            line = max(self.block(x + widest + 1.5, y + h + 0.6 * s, w - widest - 1.5, text, 7.8 * s, draw=draw) + 1.2 * s, widest + 0.6 * s)
+            if draw:
+                self.swatch(x + (widest - d) / 2, y + h + (widest - d) / 2, d, c.display_hex)
+            h += line
+        return h
 
     def footer(self) -> None:
+        if self.tracing_sheet:  # nothing else on the model to trace
+            return
         self.font(7, "", MUTED)
         self.set_xy(MARGIN, PAGE_H - 9)
         self.cell(CONTENT_W - 30, 4, self.clean(self.footer_text[:110]))
@@ -205,7 +176,7 @@ def _cover(pdf: CoursePDF, course: Course) -> None:
     y += pdf.block(MARGIN, y, CONTENT_W, tr("pdf_eyebrow", lang), 8, "B", OLIVE) + 1.5
     y += pdf.block(MARGIN, y, CONTENT_W, course.title, 20, "B") + 1.5
     date = course.created_at.strftime("%d/%m/%Y" if lang == "fr" else "%d %b %Y")
-    meta = tr("pdf_meta", lang, level=tr(m.level.value, lang), w=f"{m.canvas_width_cm:g}",
+    meta = tr("pdf_meta", lang, w=f"{m.canvas_width_cm:g}",
               h=f"{m.canvas_height_cm:g}", n=len(course.steps), date=date)
     y += pdf.block(MARGIN, y, CONTENT_W, meta, 9, "", MUTED) + 3
     pdf.set_draw_color(*OLIVE)
@@ -300,21 +271,33 @@ def _table(pdf: CoursePDF, title: str, lead: str, columns: list[tuple[str, float
 # ---------------------------------------------------------------------- mixes
 
 
-def _mix_row(pdf: CoursePDF, lang: str):
-    def render(mx: MixRecipe, xs, y, draw: bool, s: float) -> float:
+def _mix_row(pdf: CoursePDF, course: Course, lang: str):
+    first = {c.key: c for step in reversed(course.steps) for c in step.colours if c.first}
+
+    def render(key: str, xs, y, draw: bool, s: float) -> float:
+        mx, colour = course.palette_mixes[key], first.get(key)
         (x1, w1), (x2, w2), (x3, w3) = xs
         # Colour: big swatch, name, confidence.
         d = 11 * s
         if draw:
             pdf.swatch(x1 + PAD, y, d, mx.target_hex)
+            if colour:
+                pdf.number(x1 + PAD + d / 2, y + d / 2, colour.number, 5.4 * s)
         tx, tw = x1 + PAD + d + 3, w1 - d - 3 - 2 * PAD
         h1 = pdf.block(tx, y, tw, mx.target_name.capitalize(), 9.5 * s, "B", draw=draw)
         h1 += pdf.block(tx, y + h1 + 0.5, tw, tr(f"conf_{mx.confidence}", lang), 7.5 * s, "I",
                         OLIVE if mx.confidence == "high" else MUTED, draw=draw) + 0.5
         h1 = max(h1, d)
 
-        # Paints: drawn as a sum of dots (one dot per part), then the specific notes.
-        h2 = pdf.equation(x2 + PAD, y, w2 - 2 * PAD, mx, s, draw=draw) + 1
+        # Paints: what the amounts are for, one blob per paint, the exact proportions, then the specific notes.
+        h2 = 0.0
+        if colour:
+            h2 += pdf.block(x2 + PAD, y, w2 - 2 * PAD, colour.scope, 7.8 * s, "B", OLIVE, draw=draw) + 0.8
+        h2 += pdf.blobs(x2 + PAD, y + h2, w2 - 2 * PAD, mx, colour, s, draw=draw) + 0.5
+        if colour:
+            h2 += pdf.block(x2 + PAD, y + h2, w2 - 2 * PAD, colour.reuse, 7.8 * s, draw=draw) + 0.5
+            if len(mx.components) > 1:
+                h2 += pdf.block(x2 + PAD, y + h2, w2 - 2 * PAD, tr("dose_exact", lang, ratio=mx.proportions), 7 * s, "", MUTED, draw=draw) + 0.5
         notes = [n for n in mx.notes if n != tr("test_swatch", lang)]
         for n in notes:
             h2 += pdf.block(x2 + PAD, y + h2, w2 - 2 * PAD, "– " + n, 7.3 * s, "I", MUTED, draw=draw) + 0.5
@@ -360,7 +343,10 @@ def _step_row(pdf: CoursePDF, course: Course, lang: str):
 
         # B. Illustration + what to aim for.
         path = base / step.stage_image if step.stage_image else None
-        _, ih = pdf.picture(path, xb + PAD, y, wb - 2 * PAD, 60 * s, draw=draw)
+        iw, ih = pdf.picture(path, xb + PAD, y, wb - 2 * PAD, 60 * s, draw=draw)
+        if draw:
+            for m in markers.of_step(course, step.number):
+                pdf.number(xb + PAD + m.x * iw, y + m.y * ih, m.number, 4)
         hb = ih + 1.5
         hb += pdf.block(xb + PAD, y + hb, wb - 2 * PAD, f"{tr('lbl_expected', lang)}{colon}{step.expected_result}",
                         7.3 * s, "I", MUTED, draw=draw) + 1.5
@@ -375,17 +361,23 @@ def _step_row(pdf: CoursePDF, course: Course, lang: str):
 
         # D. Mixes for this step.
         hd = 0.0
-        for k in step.color_keys:
-            mx = course.palette_mixes.get(k)
-            if not mx:
-                continue
-            hd += pdf.block(xd + PAD, y + hd, wd - 2 * PAD, mx.target_name.capitalize(), 8.3 * s, "B", draw=draw) + 0.8
-            hd += pdf.equation(xd + PAD, y + hd, wd - 2 * PAD, mx, s * 0.85, draw=draw) + 2.2
+        for c in step.colours:
+            mx = course.palette_mixes[c.key]
+            if draw:
+                pdf.swatch(xd + PAD, y + hd, 6 * s, mx.target_hex)
+                pdf.number(xd + PAD + 3 * s, y + hd + 3 * s, c.number, 4 * s)
+            title = pdf.block(xd + PAD + 7.5 * s, y + hd + 0.8 * s, wd - 2 * PAD - 7.5 * s, mx.target_name.capitalize(), 8.3 * s, "B", draw=draw)
+            hd += max(title + 0.8 * s, 6 * s) + 0.8
+            if c.first:  # later on, the pot is ready: the amounts are in the table of the mixes
+                hd += pdf.blobs(xd + PAD, y + hd, wd - 2 * PAD, mx, c, s * 0.92, draw=draw) + 0.4
+            hd += pdf.block(xd + PAD, y + hd, wd - 2 * PAD, c.reuse, 7 * s, "I", MUTED, draw=draw) + 2.6
 
         # E. Instructions, then mistakes to avoid.
         he = 0.0
-        for i, line in enumerate(step.instructions, 1):
-            he += pdf.block(xe + PAD, y + he, we - 2 * PAD, f"{i}. {line}", 8 * s, draw=draw) + 0.9
+        for i, line in enumerate(step.instructions):
+            if step.numbered_instructions:
+                line = "".join(text + (f" ({n})" if n else "") for text, n in step.numbered_instructions[i])
+            he += pdf.block(xe + PAD, y + he, we - 2 * PAD, f"• {line}", 8 * s, draw=draw) + 0.9
         if step.common_mistakes:
             he += 0.8
             he += pdf.block(xe + PAD, y + he, we - 2 * PAD, tr("lbl_avoid", lang).upper(), 6.3 * s, "B", OLIVE,
@@ -397,6 +389,49 @@ def _step_row(pdf: CoursePDF, course: Course, lang: str):
     return render
 
 
+# ---------------------------------------------------------------------- model to trace
+
+
+def _tracing(pdf: CoursePDF, course: Course) -> None:
+    """One portrait sheet at the real size of the canvas."""
+    m, lang = course.materials, course.materials.language
+    w, h = m.canvas_width_cm * 10, m.canvas_height_cm * 10
+    pdf.add_page(orientation="P")
+    pdf.tracing_sheet = True  # after add_page, which writes the footer of the page before
+    x, y = (PAGE_H - w) / 2, 34.0
+    pdf.block(MARGIN, MARGIN, PAGE_H - 2 * MARGIN, course.title, 14, "B")
+    pdf.block(MARGIN, MARGIN + 8, PAGE_H - 2 * MARGIN, tr("pdf_tracing", lang, w=f"{m.canvas_width_cm:g}", h=f"{m.canvas_height_cm:g}"), 8.5, "", MUTED)
+    pdf.image(storage.course_file(course.id, course.tracing), x, y, w, h)
+    pdf.set_draw_color(*MUTED)
+    pdf.set_line_width(0.2)
+    pdf.rect(x, y, w, h)
+
+
+def tracing_pdf(course: Course) -> bytes:
+    pdf = CoursePDF(course.title, course.materials.language)
+    _tracing(pdf, course)
+    return bytes(pdf.output())
+
+
+PRINTS = {"13x18": (130, 180), "a4": (210, 297), "30x40": (300, 400)}  # mm: the sizes of ordinary frames
+PRINT_EDGE = 5  # mm of white around the picture: home printers cannot reach the edge
+
+
+def print_pdf(picture: Path, size: str) -> bytes:
+    """The painting alone, as large as the sheet allows. Never cropped: the white border is wider on two sides if needed."""
+    with Image.open(picture) as img:
+        img = img.convert("RGB")
+    short, long = PRINTS[size]
+    w, h = (long, short) if img.width > img.height else (short, long)
+    k = min((w - 2 * PRINT_EDGE) / img.width, (h - 2 * PRINT_EDGE) / img.height)
+    pdf = FPDF(orientation="P", unit="mm", format=(w, h))
+    pdf.set_auto_page_break(False)
+    pdf.set_image_filter("DCTDecode")
+    pdf.add_page()
+    pdf.image(img, (w - img.width * k) / 2, (h - img.height * k) / 2, img.width * k, img.height * k)
+    return bytes(pdf.output())
+
+
 # ---------------------------------------------------------------------- entry point
 
 
@@ -405,12 +440,16 @@ def course_pdf(course: Course) -> bytes:
     subject = course.title
     pdf = CoursePDF(subject or tr("pdf_eyebrow", lang).capitalize(), lang)
     _cover(pdf, course)
+    numbers = {c.key: c.number for s in course.steps for c in s.colours}
+    in_order = sorted(course.palette_mixes, key=lambda k: numbers.get(k, 99))
     if course.palette_mixes:
         _table(pdf, tr("pdf_mixes_title", lang), tr("pdf_mixes_lead", lang),
                [(tr("col_colour", lang), 62.0), (tr("col_recipe", lang), 105.0), (tr("col_adjust", lang), CONTENT_W - 167.0)],
-               list(course.palette_mixes.values()), _mix_row(pdf, lang))
+               in_order, _mix_row(pdf, course, lang))
     _table(pdf, tr("pdf_steps_title", lang), tr("pdf_steps_lead", lang),
            [(tr("col_step", lang), 36.0), (tr("col_canvas", lang), 64.0), (tr("col_where", lang), 50.0),
             (tr("col_mixes", lang), 52.0), (tr("col_instructions", lang), CONTENT_W - 202.0)],
            course.steps, _step_row(pdf, course, lang))
+    if course.tracing:
+        _tracing(pdf, course)
     return bytes(pdf.output())

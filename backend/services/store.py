@@ -21,8 +21,8 @@ from typing import Iterator, Literal, Protocol
 from backend.config import get_settings
 
 # "progress" ids are <account>/<course>; "owner_progress" is the progress of the person who made the tutorial.
-Collection = Literal["accounts", "artworks", "courses", "progress", "owner_progress", "usage"]
-COLLECTIONS: tuple[Collection, ...] = ("accounts", "artworks", "courses", "progress", "owner_progress", "usage")
+Collection = Literal["accounts", "artworks", "courses", "progress", "owner_progress", "usage", "settings", "feedback", "reviews", "favourites"]
+COLLECTIONS: tuple[Collection, ...] = ("accounts", "artworks", "courses", "progress", "owner_progress", "usage", "settings", "feedback", "reviews", "favourites")
 
 
 class Store(Protocol):
@@ -54,7 +54,9 @@ def _read(path: Path) -> dict:
 
 class FileStore:
     PATTERNS = {"accounts": "accounts/{}.json", "artworks": "artworks/{}/record.json", "courses": "courses/{}/course.json",
-                "owner_progress": "courses/{}/progress.json", "progress": "progress/{}.json", "usage": "usage/{}.json"}
+                "owner_progress": "courses/{}/progress.json", "progress": "progress/{}.json", "usage": "usage/{}.json",
+                "settings": "settings/{}.json", "feedback": "feedback/{}.json", "reviews": "reviews/{}.json",
+                "favourites": "favourites/{}.json"}
     _lock = threading.RLock()
 
     def _path(self, collection: Collection, id_: str) -> Path:

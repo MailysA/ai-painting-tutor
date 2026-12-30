@@ -34,6 +34,14 @@ class Settings(BaseSettings):
     admin_emails: str = ""  # Google addresses of the administrators, separated by commas
     # Who may sign in: Google addresses separated by commas (administrators always can). Empty or "*": everyone.
     allowed_emails: str = ""
+    # An email for each new remark or review, sent from the administrator's own mailbox. With Gmail the password is an
+    # "app password" (16 letters), never the one of the account. Empty: nothing is sent.
+    smtp_host: str = "smtp.gmail.com"
+    smtp_port: int = 465
+    smtp_user: str | None = None
+    smtp_password: str | None = None
+    feedback_email: str | None = None  # who receives it (default: SMTP_USER)
+
     global_daily_course_limit: int = Field(default=20, ge=0)  # tutorials the administrators can start per day
     quota_timezone: str = "Europe/Paris"  # days change at midnight there
 

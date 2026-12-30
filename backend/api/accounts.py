@@ -1,10 +1,12 @@
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
 
+from backend.api.gallery import Language
 from backend.config import get_settings
 from backend.schemas.account import Account, Plan, SignedInAccount, SignIn
 from backend.security import current_account, require_api_token
-from backend.services import accounts, knowledge
+from backend.services import accounts, feedback, knowledge
+from backend.services import reviews as reviews_
 
 router = APIRouter(tags=["accounts"], dependencies=[Depends(require_api_token)])
 
@@ -41,6 +43,25 @@ def set_paints(paints: Paints, account: Account | None = Depends(current_account
     if not ids or set(ids) - set(knowledge.pigments()):
         raise HTTPException(422, "Choose at least one known paint.")
     return _signed_in(accounts.set_paints(account, ids))
+
+
+class Written(BaseModel):
+    remarks: list[feedback.MyRemark] = []
+    reviews: list[reviews_.MyReview] = []
+
+
+@router.get("/account/feedback", response_model=Written)
+def my_feedback(lang: Language = "fr", account: Account | None = Depends(current_account)) -> Written:
+    """The remarks and reviews this account has sent."""
+    if account is None:
+        return Written()
+    return Written(remarks=feedback.of_account(account.id, lang), reviews=reviews_.of_account(account.id, lang))
+
+
+@router.get("/account/works", response_model=list[reviews_.Work])
+def my_works(lang: Language = "fr", account: Account | None = Depends(current_account)) -> list[reviews_.Work]:
+    """The paintings this account has finished, with their photo."""
+    return reviews_.works(account, lang)
 
 
 @router.delete("/account", status_code=204)

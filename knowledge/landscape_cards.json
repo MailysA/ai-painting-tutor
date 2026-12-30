@@ -1,5 +1,6 @@
 {
   "_note": "Le savoir-faire du professeur : comment peindre chaque élément d'un paysage à l'acrylique. Ces fiches sont données à l'IA, qui les adapte au tableau. À relire et corriger librement ; garder les identifiants (id, tools, wait). wait = état de la peinture à attendre avant de passer dessus.",
+  "craft_tools": {"masking_tape": {"fr": "Scotch de masquage", "en": "Masking tape"}},
   "tools": {
     "sponge": {"fr": "Éponge", "en": "Sponge", "use": "Éponge de cuisine ou naturelle, humide mais essorée. Tapoter sans frotter, tourner l'éponge à chaque touche pour ne pas répéter le même motif."},
     "paper_towel": {"fr": "Sopalin", "en": "Paper towel", "use": "Plié en tampon : sur peinture encore mouillée, il retire de la couleur, adoucit un bord ou étale un voile. Sert aussi à essuyer le pinceau avant un brossage à sec."},

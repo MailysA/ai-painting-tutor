@@ -29,6 +29,7 @@ backgroundColor = "#FCF8F0"         # same as the page: the history stays quiet
 
 [server]
 enableStaticServing = true
+maxUploadSize = 12                # MB: only the photo of a finished painting is ever sent
 
 [client]
 toolbarMode = "minimal"           # no developer buttons over the paint

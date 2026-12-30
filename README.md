@@ -104,7 +104,8 @@ prompts/                       analysis and course prompts
   when pictures are measured (one retry, then the offline course is used).
 - **Acrylic only.** The analysis treats every reference as an acrylic painting and describes it in
   acrylic terms. It does not try to identify the original material.
-- **Difficulty out of 5.** 1–2 beginner, 3 intermediate, 4–5 experienced (`services/difficulty.py`).
+- **Difficulty out of 5.** 1–2 beginner, 3 intermediate, 4–5 experienced (`services/difficulty.py`). It drives the
+  number of steps and the wording; no level is shown to learners.
   Two measures from the pixels give a score that also works offline: how much of the image is edges
   (detail) and how many colour families cover it (mixes). With an AI provider, the model's own 1–5
   judgement (figures, perspective, reflections…) counts for 60 % and its reasons are shown.
@@ -217,9 +218,43 @@ given back. Without a database, run a single API process: the count uses a local
 **Deleting an account** erases its progress and, for an administrator, their drafts and pictures. Published
 tutorials must be withdrawn first.
 
+**Reading a step.** `backend/services/doses.py` turns proportions into amounts a painter can judge (a pea, a hazelnut), says whether
+a colour comes back in later steps, and gives each colour a stable number. The number appears on the picture, on the mix and in the
+text. Its place is found automatically on drawn tutorials (`backend/services/markers.py`) and set by hand in
+`knowledge/colour_places.json` for museum paintings: add an entry when you publish a new one. All this is computed on reading, never stored.
+
+**Looking is not starting.** “Voir les étapes” opens a preview (`GET /catalogue/{id}/preview`: pictures and titles, no instructions), also for
+visitors. A painting counts as started only after “Commencer ce tableau” or a ticked step. A visitor who signs in from a preview finds it again
+(a 30-minute cookie).
+
+**Favourites.** A heart on every painting, published or coming; administrators see the count on “Tableaux préférés”. A painting keeps its key when
+its tutorial is published (`gallery.painting_key`): do not change the slug of a drawn painting.
+
+**Remarks, reviews and photos.** Learners write a remark from a step, and rate the tutorial once every step is ticked, with a photo of their
+painting if they wish (“Mes œuvres”). Everything stays in their account and is erased with it. Administrators read it on “Remarques et avis”. A
+review, and separately its photo, reaches the landing page only if its author agreed and an administrator chose it; only the first name is shown.
+For an email at each new message, fill in `SMTP_USER` and `SMTP_PASSWORD` in `.env` (Gmail: an “app password”, not the usual one), then deploy
+again: the site keeps the password in Secret Manager. Without them, messages are still saved.
+
+**Photos sent by learners** (`backend/services/photos.py`): JPEG, PNG or WebP, 12 MB at most, 10 per painting. The file received is never kept: a
+new JPEG is made from its pixels, without the hidden data (place, date, phone), under a random name in the folder of the account, in the private bucket.
+
+**Printing.** `GET /courses/{id}/print.pdf?size=13x18|a4|30x40` gives the finished picture alone, never cropped.
+
 **Landing page tutorial**: the page plays a real tutorial, step by step. Export one with
 `python -m scripts.make_showcase <course id> --title "…" --credit "…"`; it writes `frontend/static/showcase/`, which is
-public: only use a painting you have the right to publish. Add the English texts by hand in `demo.json`.
+public: only use a painting you have the right to publish. The English texts come from the tutorial's translation;
+add them by hand in `demo.json` when it has none.
+
+**The Great Wave** (`designs/mini-tableaux/vague.py`, `vague_tutoriel.py`): a simplified drawing after Hokusai's print (public
+domain, Met 45434), on a landscape 20 × 15 cm canvas. It has its own section, “Little classics”,
+in the gallery only. The print itself is not in the bank: the painting model gave no usable steps for it.
+
+**Landing page collections**: `python -m scripts.mini_courses`, then `python -m scripts.make_collections`, write the 24
+pictures of `frontend/static/collections/`. A collection is marked “Coming soon” until its tutorials are in the gallery.
+
+**Publishing the drawn tutorials**: `python -m scripts.publish_drawn` shows what would be sent, `--write` sends it to the real
+gallery. Put the site online first when a new version is needed to read them.
 
 ## Dependency and image security
 

@@ -43,7 +43,7 @@ def save_records(folder: Path) -> dict[str, int]:
 
 
 def save_pictures(folder: Path) -> int:
-    online = {name: size for top in ("artworks", "courses") for name, size in pictures.bucket().sizes(top).items()}
+    online = {name: size for top in ("artworks", "courses", "photos") for name, size in pictures.bucket().sizes(top).items()}
     todo = [n for n, size in online.items() if not (folder / n).exists() or (folder / n).stat().st_size != size]
 
     def fetch(name: str) -> None:

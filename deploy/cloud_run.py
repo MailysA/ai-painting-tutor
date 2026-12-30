@@ -3,7 +3,7 @@
     .venv/bin/python deploy/cloud_run.py --project <project id>          # shows the plan
     .venv/bin/python deploy/cloud_run.py --project <project id> --go     # does it
 
-Reads .env and .streamlit/secrets.toml. The three secrets go to Secret Manager through standard input: they never
+Reads .env and .streamlit/secrets.toml. The secrets go to Secret Manager through standard input: they never
 appear on screen, in the command line or in the image. OpenAI, Claude and Modal keys are not sent: tutorials are made
 on this computer.
 """
@@ -21,7 +21,7 @@ from dotenv import dotenv_values
 ROOT = Path(__file__).resolve().parent.parent
 SERVICE, REGION = "painting-tutor", "europe-west1"  # Belgium
 APIS = ["run", "cloudbuild", "artifactregistry", "secretmanager"]
-DATABASE, STORAGE, LOGIN = "painting-database", "painting-storage", "painting-login"
+DATABASE, STORAGE, LOGIN, MAIL = "painting-database", "painting-storage", "painting-login", "painting-mail"
 
 
 def site_url(project_number: str) -> str:
@@ -53,13 +53,14 @@ def login_file(auth: dict, url: str, cookie_secret: str) -> str:
 def deploy_command(env: dict, runner: str) -> list[str]:
     settings = {"APP_MODE": "public", "ALLOWED_EMAILS": ",".join(guests(env)), "ADMIN_EMAILS": "", "GLOBAL_DAILY_COURSE_LIMIT": "0",
                 "SUPABASE_URL": env["SUPABASE_URL"], "LLM_PROVIDER": "mock", "INVERSE_PAINTING_PROVIDER": "mock",
-                **{k: env.get(k) or "" for k in ("CONTACT_EMAIL", "PUBLISHER_NAME", "HOST_NAME")}}
+                **{k: env.get(k) or "" for k in ("CONTACT_EMAIL", "PUBLISHER_NAME", "HOST_NAME", "SMTP_USER", "FEEDBACK_EMAIL")}}
+    mail = f",SMTP_PASSWORD={MAIL}:latest" if env.get("SMTP_PASSWORD") else ""  # emails for new remarks and reviews
     return ["gcloud", "run", "deploy", SERVICE, "--source", ".", "--region", REGION, "--service-account", runner,
             "--allow-unauthenticated",  # the landing page is public; the app itself checks who signs in
             "--min-instances", "0", "--max-instances", "1", "--cpu", "1", "--memory", "1Gi", "--cpu-boost",
             "--concurrency", "80", "--timeout", "3600", "--session-affinity",
             "--set-env-vars", "^|^" + "|".join(f"{k}={v}" for k, v in settings.items()),
-            "--set-secrets", f"DATABASE_URL={DATABASE}:latest,SUPABASE_SECRET_KEY={STORAGE}:latest,/secrets/login.toml={LOGIN}:latest"]
+            "--set-secrets", f"DATABASE_URL={DATABASE}:latest,SUPABASE_SECRET_KEY={STORAGE}:latest,/secrets/login.toml={LOGIN}:latest{mail}"]
 
 
 def run(args: list[str], stdin: str | None = None, check: bool = True) -> str | None:
@@ -99,7 +100,7 @@ def main() -> None:
         return
     print("1/4 Google services…")
     run(["gcloud", "services", "enable", *[f"{a}.googleapis.com" for a in APIS], *project])
-    print("2/4 Rights: an identity that can only read these three secrets…")
+    print("2/4 Rights: an identity that can only read these secrets…")
     if run(["gcloud", "iam", "service-accounts", "describe", runner, *project], check=False) is None:
         run(["gcloud", "iam", "service-accounts", "create", SERVICE, "--display-name", "Painting tutor site", *project])
     run(["gcloud", "projects", "add-iam-policy-binding", options.project, "--condition", "None", "--role", "roles/run.builder",
@@ -110,6 +111,8 @@ def main() -> None:
     keep_secret(DATABASE, env["DATABASE_URL"], runner, project)
     keep_secret(STORAGE, env["SUPABASE_SECRET_KEY"], runner, project)
     keep_secret(LOGIN, login_file(auth, url, cookie), runner, project)
+    if env.get("SMTP_PASSWORD"):
+        keep_secret(MAIL, env["SMTP_PASSWORD"], runner, project)
     print("4/4 Building and starting the site (a few minutes)…")
     subprocess.run([*deploy_command(env, runner), *project, "--quiet"], cwd=ROOT, check=True)
     print(f"Online: {url}")

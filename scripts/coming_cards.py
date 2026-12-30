@@ -1,6 +1,6 @@
 """Small pictures and titles of the whole bank, delivered with the site (frontend/static/coming/).
 
-The gallery shows those that have no tutorial yet, greyed. Run again after changing the bank:
+The gallery shows those that have no tutorial yet. Run again after changing the bank:
     python -m scripts.coming_cards
 """
 
@@ -19,7 +19,7 @@ def main() -> None:
     cards = []
     for p in bank.paintings():
         with Image.open(bank.image_path(p.bank_id)) as img:
-            ImageOps.fit(img.convert("RGB"), (480, 360)).save(OUT / f"{p.bank_id}.jpg", quality=80, optimize=True)
+            ImageOps.fit(img.convert("RGB"), (640, 480)).save(OUT / f"{p.bank_id}.jpg", quality=80, optimize=True)
         cards.append(p.model_dump(include={"bank_id", "title_fr", "title_en", "artist", "date", "url"}))
     (OUT / "cards.json").write_text(json.dumps(cards, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
     print(f"{len(cards)} paintings in {OUT}")

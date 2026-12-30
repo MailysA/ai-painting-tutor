@@ -1,106 +1,106 @@
 {
  "title": {
-  "fr": "Chênes d'automne",
-  "en": "Autumn Oaks"
+  "fr": "La fenêtre sur la mer",
+  "en": "Window on the sea"
  },
- "credit": "George Inness, 1878",
- "ratio": 1.5,
+ "credit": "",
+ "ratio": 0.75,
  "original": "00.jpg",
  "steps": [
   {
    "image": "01.jpg",
    "title": {
-    "fr": "Placer la composition",
-    "en": "Place the composition"
+    "fr": "Le fond bordeaux",
+    "en": "The burgundy background"
    },
    "text": {
-    "fr": "Tracez l’horizon à environ 13 cm du haut.",
-    "en": "Draw the horizon about 13 cm from the top."
-   },
-   "brush": "pencil",
-   "mixes": []
-  },
-  {
-   "image": "02.jpg",
-   "title": {
-    "fr": "Couvrir le haut du ciel",
-    "en": "Cover the top of the sky"
-   },
-   "text": {
-    "fr": "Étirez le beige ivoire et le gris olive doux sur les neuf centimètres supérieurs.",
-    "en": "Stretch the ivory beige and the soft olive grey over the top nine centimetres."
+    "fr": "Préparez une bonne quantité de bordeaux : il est difficile de refaire exactement la même couleur.",
+    "en": "Mix plenty of burgundy: it is hard to match the same colour twice."
    },
    "brush": "flat",
    "mixes": [
     {
      "name": {
-      "fr": "gris olive doux",
-      "en": "soft olive grey"
+      "fr": "bordeaux",
+      "en": "burgundy"
      },
-     "hex": "#A5A287",
+     "hex": "#571428",
      "parts": [
-      [
-       "titanium_white",
-       "#FAFAF7",
-       60
-      ],
-      [
-       "primary_yellow",
-       "#F4D21F",
-       5
-      ],
       [
        "primary_red",
        "#D7262B",
-       3
+       {
+        "fr": "une noisette",
+        "en": "a hazelnut"
+       }
       ],
       [
-       "primary_blue",
-       "#1E5BA8",
-       1
+       "black",
+       "#1B1B1B",
+       {
+        "fr": "2 lentilles",
+        "en": "2 lentils"
+       }
+      ],
+      [
+       "titanium_white",
+       "#FAFAF7",
+       {
+        "fr": "une lentille",
+        "en": "a lentil"
+       }
       ]
      ]
     }
    ]
   },
   {
-   "image": "03.jpg",
+   "image": "02.jpg",
    "title": {
-    "fr": "Étendre les nuages",
-    "en": "Extend the clouds"
+    "fr": "Reporter le dessin",
+    "en": "Transfer the drawing"
    },
    "text": {
-    "fr": "Prolongez le gris olive doux et le kaki grisé vers le milieu du ciel.",
-    "en": "Carry the soft olive grey and the greyed khaki down to the middle of the sky."
+    "fr": "Imprimez le modèle à 100 %, sans ajustement : il fait la taille de la toile, 15 × 20 cm.",
+    "en": "Print the model at 100%, with no scaling: it is the size of the canvas, 15 × 20 cm."
+   },
+   "brush": "pencil",
+   "mixes": []
+  },
+  {
+   "image": "03.jpg",
+   "title": {
+    "fr": "L'arche",
+    "en": "The arch"
+   },
+   "text": {
+    "fr": "Peignez toute l'arche en crème, en deux couches pour cacher le bordeaux.",
+    "en": "Paint the whole arch cream, in two coats to hide the burgundy."
    },
    "brush": "flat",
    "mixes": [
     {
      "name": {
-      "fr": "gris olive doux",
-      "en": "soft olive grey"
+      "fr": "crème",
+      "en": "cream"
      },
-     "hex": "#A5A287",
+     "hex": "#F7EDDA",
      "parts": [
       [
        "titanium_white",
        "#FAFAF7",
-       60
+       {
+        "fr": "une noisette",
+        "en": "a hazelnut"
+       }
       ],
       [
        "primary_yellow",
        "#F4D21F",
-       5
-      ],
-      [
-       "primary_red",
-       "#D7262B",
-       3
-      ],
-      [
-       "primary_blue",
-       "#1E5BA8",
-       1
+       {
+        "fr": "un grain de riz",
+        "en": "a grain of rice"
+       }
       ]
      ]
     }
@@ -109,41 +109,45 @@
   {
    "image": "04.jpg",
    "title": {
-    "fr": "Suggérer l’horizon lointain",
-    "en": "Suggest the distant horizon"
+    "fr": "Le ciel",
+    "en": "The sky"
    },
    "text": {
-    "fr": "Tirez une bande basse et floue de kaki grisé sous le ciel.",
-    "en": "Pull a low, blurred band of greyed khaki under the sky."
+    "fr": "Reposez le modèle et retracez l'intérieur au crayon : la crème l'a caché.",
+    "en": "Put the model back and trace the inside again in pencil: the cream has hidden it."
    },
    "brush": "flat",
    "mixes": [
     {
      "name": {
-      "fr": "kaki grisé",
-      "en": "greyed khaki"
+      "fr": "rose poudré",
+      "en": "powder pink"
      },
-     "hex": "#857B56",
+     "hex": "#F7B4A4",
      "parts": [
       [
        "titanium_white",
        "#FAFAF7",
-       25
-      ],
-      [
-       "primary_yellow",
-       "#F4D21F",
-       9
+       {
+        "fr": "2 noisettes",
+        "en": "2 hazelnuts"
+       }
       ],
       [
        "primary_red",
        "#D7262B",
-       4
+       {
+        "fr": "une lentille",
+        "en": "a lentil"
+       }
       ],
       [
-       "primary_blue",
-       "#1E5BA8",
-       1
+       "primary_yellow",
+       "#F4D21F",
+       {
+        "fr": "une lentille",
+        "en": "a lentil"
+       }
       ]
      ]
     }
@@ -152,36 +156,37 @@
   {
    "image": "05.jpg",
    "title": {
-    "fr": "Texturer les nuages",
-    "en": "Texture the clouds"
+    "fr": "Soleil et mer",
+    "en": "Sun and sea"
    },
    "text": {
-    "fr": "Tapotez le beige ivoire sur quelques sommets de nuages.",
-    "en": "Dab the ivory beige on a few cloud tops."
+    "fr": "Tracez un rond de 7 cm avec un verre et peignez-le en rouge tomate.",
+    "en": "Trace a 7 cm circle with a glass and paint it tomato red."
    },
-   "brush": "round",
+   "brush": "flat",
    "mixes": [
     {
      "name": {
-      "fr": "beige ivoire",
-      "en": "ivory beige"
+      "fr": "rouge tomate",
+      "en": "tomato red"
      },
-     "hex": "#D2CDAC",
+     "hex": "#D8412B",
      "parts": [
-      [
-       "titanium_white",
-       "#FAFAF7",
-       80
-      ],
       [
        "primary_yellow",
        "#F4D21F",
-       3
+       {
+        "fr": "3 petits pois",
+        "en": "3 peas"
+       }
       ],
       [
        "primary_red",
        "#D7262B",
-       1
+       {
+        "fr": "un petit pois",
+        "en": "a pea"
+       }
       ]
      ]
     }
@@ -190,41 +195,45 @@
   {
    "image": "06.jpg",
    "title": {
-    "fr": "Bloquer les prés",
-    "en": "Block in the meadows"
+    "fr": "Les collines et l'eau claire",
+    "en": "The hills and the lighter water"
    },
    "text": {
-    "fr": "Couvrez les prés avec le kaki grisé en laissant des formes vallonnées.",
-    "en": "Cover the meadows with the greyed khaki, leaving rolling shapes."
+    "fr": "Peignez la colline de gauche en vert sapin et celle de droite en olive.",
+    "en": "Paint the left hill dark green and the right one olive."
    },
-   "brush": "flat",
+   "brush": "round",
    "mixes": [
     {
      "name": {
-      "fr": "kaki grisé",
-      "en": "greyed khaki"
+      "fr": "vert sapin",
+      "en": "dark green"
      },
-     "hex": "#857B56",
+     "hex": "#1E4035",
      "parts": [
       [
-       "titanium_white",
-       "#FAFAF7",
-       25
+       "primary_blue",
+       "#1E5BA8",
+       {
+        "fr": "un petit pois",
+        "en": "a pea"
+       }
       ],
       [
        "primary_yellow",
        "#F4D21F",
-       9
+       {
+        "fr": "un petit pois",
+        "en": "a pea"
+       }
       ],
       [
        "primary_red",
        "#D7262B",
-       4
-      ],
-      [
-       "primary_blue",
-       "#1E5BA8",
-       1
+       {
+        "fr": "un grain de riz",
+        "en": "a grain of rice"
+       }
       ]
      ]
     }
@@ -233,41 +242,37 @@
   {
    "image": "07.jpg",
    "title": {
-    "fr": "Former le bosquet",
-    "en": "Shape the grove"
+    "fr": "Le bateau",
+    "en": "The boat"
    },
    "text": {
-    "fr": "Bloquez les arbres en masses serrées avec le brun olive.",
-    "en": "Block in the trees as tight masses with the olive brown."
+    "fr": "Reposez le modèle et retracez le bateau, caché par le soleil et la mer.",
+    "en": "Put the model back and trace the boat again: the sun and sea have hidden it."
    },
-   "brush": "flat",
+   "brush": "round",
    "mixes": [
     {
      "name": {
-      "fr": "brun olive",
-      "en": "olive brown"
+      "fr": "crème",
+      "en": "cream"
      },
-     "hex": "#5E451F",
+     "hex": "#F7EDDA",
      "parts": [
-      [
-       "primary_yellow",
-       "#F4D21F",
-       20
-      ],
-      [
-       "primary_red",
-       "#D7262B",
-       6
-      ],
       [
        "titanium_white",
        "#FAFAF7",
-       3
+       {
+        "fr": "2 petits pois",
+        "en": "2 peas"
+       }
       ],
       [
-       "primary_blue",
-       "#1E5BA8",
-       1
+       "primary_yellow",
+       "#F4D21F",
+       {
+        "fr": "une pointe de cure-dent",
+        "en": "the tip of a toothpick"
+       }
       ]
      ]
     }
@@ -276,140 +281,45 @@
   {
    "image": "08.jpg",
    "title": {
-    "fr": "Assombrir le premier plan",
-    "en": "Darken the foreground"
+    "fr": "Les ombres",
+    "en": "The shadows"
    },
    "text": {
-    "fr": "Étendez le brun presque noir le long du bord inférieur.",
-    "en": "Spread the near-black brown along the bottom edge."
-   },
-   "brush": "flat",
-   "mixes": [
-    {
-     "name": {
-      "fr": "brun presque noir",
-      "en": "near-black brown"
-     },
-     "hex": "#221714",
-     "parts": [
-      [
-       "black",
-       "#1B1B1B",
-       3
-      ],
-      [
-       "primary_red",
-       "#D7262B",
-       1
-      ]
-     ]
-    }
-   ]
-  },
-  {
-   "image": "09.jpg",
-   "title": {
-    "fr": "Placer les vaches",
-    "en": "Place the cows"
-   },
-   "text": {
-    "fr": "Posez de petites silhouettes avec le brun foncé dans les prés de gauche.",
-    "en": "Put small silhouettes in the left meadows with the dark brown."
-   },
-   "brush": "round",
-   "mixes": [
-    {
-     "name": {
-      "fr": "brun foncé",
-      "en": "dark brown"
-     },
-     "hex": "#4C3219",
-     "parts": [
-      [
-       "primary_yellow",
-       "#F4D21F",
-       12
-      ],
-      [
-       "primary_red",
-       "#D7262B",
-       7
-      ],
-      [
-       "primary_blue",
-       "#1E5BA8",
-       1
-      ]
-     ]
-    }
-   ]
-  },
-  {
-   "image": "10.jpg",
-   "title": {
-    "fr": "Détailler les arbres",
-    "en": "Detail the trees"
-   },
-   "text": {
-    "fr": "Tracez quelques troncs fins avec le brun foncé dans le bosquet.",
-    "en": "Draw a few thin trunks in the grove with the dark brown."
+    "fr": "Peignez le bord droit de la voile jaune en ocre doré.",
+    "en": "Paint the right edge of the yellow sail golden ochre."
    },
    "brush": "detail",
    "mixes": [
     {
      "name": {
-      "fr": "brun foncé",
-      "en": "dark brown"
+      "fr": "ocre doré",
+      "en": "golden ochre"
      },
-     "hex": "#4C3219",
+     "hex": "#C98A2B",
      "parts": [
       [
        "primary_yellow",
        "#F4D21F",
-       12
+       {
+        "fr": "3 petits pois",
+        "en": "3 peas"
+       }
+      ],
+      [
+       "titanium_white",
+       "#FAFAF7",
+       {
+        "fr": "un petit pois",
+        "en": "a pea"
+       }
       ],
       [
        "primary_red",
        "#D7262B",
-       7
-      ],
-      [
-       "primary_blue",
-       "#1E5BA8",
-       1
-      ]
-     ]
-    }
-   ]
-  },
-  {
-   "image": "11.jpg",
-   "title": {
-    "fr": "Finir l’animal sombre",
-    "en": "Finish the dark animal"
-   },
-   "text": {
-    "fr": "Affinez la silhouette sombre près du centre droit avec le brun presque noir.",
-    "en": "Refine the dark silhouette near the centre right with the near-black brown."
-   },
-   "brush": "detail",
-   "mixes": [
-    {
-     "name": {
-      "fr": "brun presque noir",
-      "en": "near-black brown"
-     },
-     "hex": "#221714",
-     "parts": [
-      [
-       "black",
-       "#1B1B1B",
-       3
-      ],
-      [
-       "primary_red",
-       "#D7262B",
-       1
+       {
+        "fr": "un grain de riz",
+        "en": "a grain of rice"
+       }
       ]
      ]
     }

@@ -44,10 +44,10 @@ def _hex_only(colours: list[str] | None) -> list[str]:
     return [c for c in colours or [] if re.fullmatch(r"#[0-9A-Fa-f]{6}", c)] or STUDIO_COLOURS
 
 
-def drips_scene(colours: list[str] | None = None, room_for_title: bool = False) -> str:
+def drips_scene(colours: list[str] | None = None, room_for_title: bool = False, short: bool = False) -> str:
     """Glossy paint running down from the top edge, over a transparent page. With room_for_title it stays short
-    on the left and runs very low on the right; otherwise it only runs low in the margins of the page."""
-    data = {"colors": _hex_only(colours), "unit": 680 if room_for_title else 250, "layout": "title" if room_for_title else "margins"}
+    on the left and runs very low on the right (short: nowhere, pictures hang there); otherwise it only runs low in the margins of the page."""
+    data = {"colors": _hex_only(colours), "unit": 680 if room_for_title else 250, "layout": "title" if room_for_title else "margins", "short": short}
     return _DRIPS.read_text(encoding="utf-8").replace("__DATA__", json.dumps(data))
 
 

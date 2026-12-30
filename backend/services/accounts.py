@@ -13,7 +13,7 @@ from datetime import datetime, timedelta, timezone
 from backend.config import get_settings
 from backend.schemas.account import Account, SignIn
 from backend.schemas.course import CourseStatus
-from backend.services import progress_manager, storage
+from backend.services import photos, progress_manager, storage
 from backend.services.store import store
 
 STUCK_AFTER = timedelta(hours=1)  # a tutorial "running" for longer was interrupted by a restart
@@ -80,7 +80,7 @@ def set_paints(account: Account, pigment_ids: list[str]) -> Account:
 
 
 def delete(account_id_: str) -> None:
-    """Erases the account with its progress and, for an administrator, its drafts and pictures. Published
+    """Erases the account with its progress, its remarks, its reviews, its favourites and, for an administrator, its drafts and pictures. Published
     tutorials must be withdrawn first: learners are using them."""
     courses = storage.list_courses(owner=account_id_)
     recent = datetime.now(timezone.utc) - STUCK_AFTER
@@ -92,5 +92,9 @@ def delete(account_id_: str) -> None:
         storage.delete_course(c.id)
     for artwork in storage.list_artworks(owner=account_id_):
         storage.delete_artwork(artwork.id)
+    photos.forget(account_id_)  # first: if the bucket cannot be reached, the reviews are still there to try again
     progress_manager.forget(account_id_)
+    for written in ("feedback", "reviews", "favourites"):
+        for id_, _ in store().all(written, owner=account_id_):
+            store().delete(written, id_)
     store().delete("accounts", account_id_)

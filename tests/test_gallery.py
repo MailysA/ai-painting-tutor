@@ -7,6 +7,7 @@ from PIL import Image
 
 from backend.config import get_settings
 from backend.services import accounts, gallery, inverse_painting, knowledge, pipeline, storage
+from backend.services.store import store
 from scripts import translations
 from scripts.met_bank import crop_edges
 from tests.conftest import make_landscape
@@ -99,6 +100,29 @@ def test_everybody_has_their_own_progress(tutorial):
     _, ben = sign_in("ben")
     assert client.get(url, headers=ben).json()["current_step"] == 1
     assert storage.get_course(tutorial["course"]).published  # the tutorial is not theirs to delete
+
+
+def test_looking_at_a_tutorial_does_not_start_it(tutorial):
+    publish(tutorial)
+    _, ben = sign_in("ben")
+    url = f"/courses/{tutorial['course']}"
+    for path in ("", "/original", "/progress", "/markers?step=2", "/export.pdf"):
+        assert client.get(url + path, headers=ben).status_code == 200, path
+    assert client.get(url + "/progress", headers=ben).json()["started"] is False
+    assert client.get("/courses", headers=ben).json() == [] and client.get("/catalogue", headers=ben).json()[0]["started"] is False
+    client.put(url + "/progress", json={"current_step": 1, "completed_steps": []}, headers=ben)
+    assert len(client.get("/courses", headers=ben).json()) == 1 and client.get("/catalogue", headers=ben).json()[0]["started"] is True
+    assert client.delete(url + "/progress", headers=ben).status_code == 204  # changed their mind
+    assert client.get("/courses", headers=ben).json() == []
+
+
+def test_tutorials_only_opened_before_do_not_count_as_started(tutorial):
+    publish(tutorial)
+    account, ben = sign_in("ben")
+    for step, done, started in ((1, [], False), (3, [], True), (1, [1], True)):
+        old = {"course_id": tutorial["course"], "current_step": step, "completed_steps": done, "updated_at": "2026-12-01T10:00:00Z"}
+        store().put("progress", f"{account['id']}/{tutorial['course']}", old, account["id"])
+        assert bool(client.get("/courses", headers=ben).json()) is started
 
 
 def test_mixes_follow_the_learners_tubes(tutorial):

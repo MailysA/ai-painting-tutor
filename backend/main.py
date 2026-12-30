@@ -3,7 +3,7 @@ import os
 
 from fastapi import Depends, FastAPI
 
-from backend.api import accounts, artwork, courses, gallery
+from backend.api import accounts, artwork, courses, favourites, feedback, gallery, reviews, supplies
 from backend.config import get_settings, refuse_unsafe_hosting
 from backend.schemas.materials import DEFAULT_PIGMENT_IDS, Brush, Pigment
 from backend.services import knowledge
@@ -20,6 +20,10 @@ app.include_router(artwork.router)
 app.include_router(courses.router)
 app.include_router(accounts.router)
 app.include_router(gallery.router)
+app.include_router(supplies.router)
+app.include_router(feedback.router)
+app.include_router(reviews.router)
+app.include_router(favourites.router)
 
 
 @app.get("/health")

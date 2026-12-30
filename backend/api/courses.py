@@ -1,3 +1,5 @@
+from typing import Literal
+
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException
 from fastapi.responses import FileResponse, Response
 from pydantic import BaseModel
@@ -5,7 +7,7 @@ from pydantic import BaseModel
 from backend.api.gallery import Language, preview
 from backend.schemas.account import Account
 from backend.schemas.course import Course, CourseStatus, CreateCourseRequest, Progress, Published, PublishRequest
-from backend.services import gallery, pdf_export, pictures, pipeline, progress_manager, quota, storage
+from backend.services import gallery, markers, pdf_export, pictures, pipeline, progress_manager, quota, storage
 from backend.security import current_account, owned_artwork, owned_course, readable_course, require_admin, require_api_token
 
 router = APIRouter(prefix="/courses", tags=["courses"], dependencies=[Depends(require_api_token)])
@@ -63,6 +65,12 @@ def get_course(lang: Language | None = None, course: Course = Depends(open_cours
     return gallery.in_language(course, lang)
 
 
+@router.get("/{course_id}/markers", response_model=list[markers.Marker])
+def get_markers(step: int, course: Course = Depends(open_course)) -> list[markers.Marker]:
+    """Where to print the numbers of the colours on the picture of a step."""
+    return markers.of_step(gallery.in_language(course, None), step)
+
+
 class LanguageUpdate(BaseModel):
     language: Language
 
@@ -71,7 +79,7 @@ class LanguageUpdate(BaseModel):
 def set_language(update: LanguageUpdate, course: Course = Depends(own_course)) -> Course:
     """Rewrites an offline course in another language (illustrations and progress are kept)."""
     try:
-        return pipeline.relocalize_course(course.id, update.language)
+        return gallery.in_language(pipeline.relocalize_course(course.id, update.language), update.language)
     except pipeline.NotRelocalizableError as exc:
         raise HTTPException(409, str(exc))
 
@@ -81,9 +89,9 @@ def publish(req: PublishRequest, admin: Account | None = Depends(require_admin),
     """Puts a finished tutorial in the gallery, or changes its card."""
     if course.status != CourseStatus.done:
         raise HTTPException(409, "The course is not ready yet.")
-    if course.generated_by.get("reconstruction") != "inverse_painting" or course.generated_by.get("llm") == "offline":
+    if not course.drawn and (course.generated_by.get("reconstruction") != "inverse_painting" or course.generated_by.get("llm") == "offline"):
         raise HTTPException(409, "This tutorial was made without the painting model or the AI teacher. Generate it again before publishing.")
-    if pipeline.is_unfinished(course):
+    if not course.drawn and pipeline.is_unfinished(course):
         raise HTTPException(409, "The pictures stop before the painting is finished: a part of the canvas stays bare.")
     try:  # learners must still see the pictures if this disk is lost
         pictures.save(f"artworks/{course.artwork_id}")
@@ -133,6 +141,20 @@ def export_pdf(lang: Language | None = None, course: Course = Depends(open_cours
     )
 
 
+@router.get("/{course_id}/print.pdf")
+def print_pdf(size: Literal["13x18", "a4", "30x40"], course: Course = Depends(open_course)) -> Response:
+    """The finished painting alone, ready to print and frame."""
+    return Response(pdf_export.print_pdf(storage.artwork_image_path(course.artwork_id), size), media_type="application/pdf")
+
+
+@router.get("/{course_id}/tracing.pdf")
+def tracing_pdf(lang: Language | None = None, course: Course = Depends(open_course)) -> Response:
+    """The model to trace, on one sheet, at the real size of the canvas."""
+    if not course.tracing:
+        raise HTTPException(404, "This tutorial has no model to trace.")
+    return Response(pdf_export.tracing_pdf(gallery.in_language(course, lang)), media_type="application/pdf")
+
+
 @router.get("/{course_id}/files/{path:path}")
 def get_course_file(path: str, course: Course = Depends(open_course),
                     account: Account | None = Depends(current_account)) -> FileResponse:
@@ -162,3 +184,9 @@ def put_progress(update: ProgressUpdate, course: Course = Depends(open_course),
         return progress_manager.update_progress(course.id, update.current_step, update.completed_steps, account)
     except ValueError as exc:
         raise HTTPException(422, str(exc))
+
+
+@router.delete("/{course_id}/progress", status_code=204)
+def delete_progress(course: Course = Depends(open_course), account: Account | None = Depends(current_account)) -> None:
+    """Takes the tutorial out of the painter's own list. The tutorial itself is untouched."""
+    progress_manager.stop(course.id, account)

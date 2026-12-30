@@ -40,6 +40,15 @@ def catalogue_image(course_id: str) -> Response:
     raise HTTPException(404, "Tutorial not found.")
 
 
+@router.get("/catalogue/{course_id}/preview", response_model=gallery.Preview, tags=["gallery"])
+def catalogue_preview(course_id: str, lang: Language | None = None) -> gallery.Preview:
+    """The steps at a glance, before choosing. Open to visitors, like the catalogue."""
+    for course in gallery.published():
+        if course.id == course_id:
+            return gallery.preview(course, lang)
+    raise HTTPException(404, "Tutorial not found.")
+
+
 @router.get("/bank", response_model=list[ArtworkSource], tags=["bank"])
 def list_bank(admin: Account | None = Depends(require_admin)) -> list[ArtworkSource]:
     return bank.paintings()

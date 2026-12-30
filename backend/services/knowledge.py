@@ -91,7 +91,8 @@ def technique(tid: str, lang: str = "en") -> dict:
 
 
 def tool_name(tool_id: str, lang: str = "en") -> str:
-    return landscape()["tools"][tool_id][lang]
+    base = landscape()
+    return {**base["tools"], **base["craft_tools"]}[tool_id][lang]
 
 
 def drying(lang: str = "en") -> dict[str, str]:

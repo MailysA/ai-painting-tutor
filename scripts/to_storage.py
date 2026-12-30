@@ -15,6 +15,7 @@ from backend.services import pictures
 def folders() -> list[str]:
     root = get_settings().data_dir
     found = [f.parent for f in root.glob("artworks/*/original.png")] + [d for d in root.glob("courses/*/stages") if d.is_dir()]
+    found += [d for d in root.glob("photos/*") if d.is_dir()]
     return sorted(f.relative_to(root).as_posix() for f in found)
 
 
