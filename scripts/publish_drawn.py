@@ -2,6 +2,7 @@
 
     python -m scripts.publish_drawn            # shows what would be published
     python -m scripts.publish_drawn --write    # sends the pictures, then the tutorials
+    python -m scripts.publish_drawn animals --write    # one collection only
 
 Only the drawn tutorials of data/apercu/ are sent: nothing else of that folder, such as trial reviews. They belong to
 the account of the tutorials already published. Running it again updates them. The site online must already know how
@@ -20,10 +21,10 @@ from backend.services.store import store
 SOURCE = PROJECT_ROOT / "data" / "apercu"
 
 
-def drawn(source: Path) -> list[tuple[Course, ArtworkRecord]]:
-    """The published drawn tutorials of a folder, oldest first."""
+def drawn(source: Path, only: str | None = None) -> list[tuple[Course, ArtworkRecord]]:
+    """The published drawn tutorials of a folder, or of one collection, oldest first."""
     courses = [Course.model_validate_json(f.read_bytes()) for f in source.glob("courses/*/course.json")]
-    courses = sorted((c for c in courses if c.drawn and c.published), key=lambda c: c.created_at)
+    courses = sorted((c for c in courses if c.drawn and c.published and only in (None, c.collection)), key=lambda c: c.created_at)
     return [(c, ArtworkRecord.model_validate_json((source / "artworks" / c.artwork_id / "record.json").read_bytes())) for c in courses]
 
 
@@ -45,8 +46,8 @@ def send_pictures(source: Path, folder: str, write: bool) -> int:
     return len(todo)
 
 
-def publish(source: Path, write: bool) -> int:
-    owner, found = gallery_owner(), drawn(source)
+def publish(source: Path, write: bool, only: str | None = None) -> int:
+    owner, found = gallery_owner(), drawn(source, only)
     for course, artwork in found:
         count = send_pictures(source, f"artworks/{artwork.id}", write) + send_pictures(source, f"courses/{course.id}/stages", write)
         if write:  # last: a tutorial never shows without its pictures
@@ -60,4 +61,5 @@ if __name__ == "__main__":
     if not get_settings().database_url or pictures.bucket() is None:
         sys.exit("DATABASE_URL, SUPABASE_URL and SUPABASE_SECRET_KEY must be set in .env.")
     write = "--write" in sys.argv
-    print(f"{publish(SOURCE, write)} tutorials {'published' if write else 'to publish'}")
+    only = next((x for x in sys.argv[1:] if x != "--write"), None)
+    print(f"{publish(SOURCE, write, only)} tutorials {'published' if write else 'to publish'}")

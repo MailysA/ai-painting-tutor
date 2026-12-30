@@ -128,7 +128,7 @@ class Course(BaseModel):
     generated_by: dict[str, str] = Field(
         default_factory=dict,
         description="Which models wrote this course (llm, reconstruction, num_stages), to compare them")
-    collection: Literal["masters", "dolce_vita", "tropical", "countryside", "classics"] = Field("masters", description="Section of the gallery")
+    collection: Literal["masters", "dolce_vita", "tropical", "countryside", "animals", "classics"] = Field("masters", description="Section of the gallery")
     tracing: str | None = Field(None, description="Relative path of the line model to trace, at the size of the canvas")
     published: Published | None = Field(None, description="Set while the tutorial is in the gallery")
     translations: dict[str, dict[str, str]] = Field(

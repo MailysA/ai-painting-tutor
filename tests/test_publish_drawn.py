@@ -45,6 +45,7 @@ def test_only_drawn_published_tutorials_are_sent_and_a_preview_sends_nothing(sou
     storage.save_course(_course("old", "a0", drawn=False, owner="admin"))
     assert publish_drawn.publish(source, write=False) == 1
     assert not bucket.files and len(storage.list_courses()) == 1
+    assert publish_drawn.publish(source, write=True, only="tropical") == 0 and not bucket.files
     assert publish_drawn.publish(source, write=True) == 1
     assert set(bucket.files) == {"artworks/a1/original.png", "courses/duck/stages/stage_01.png"}  # never the records
     assert {c.id for c in storage.list_courses(published=True)} == {"old", "duck"}

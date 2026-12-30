@@ -416,7 +416,7 @@ def picture_grid(items: list[dict], key: str, card: Callable[[dict], None], per_
                 card(item)
 
 
-COLLECTIONS = ("masters", "dolce_vita", "countryside", "tropical", "classics")  # in the order of the page
+COLLECTIONS = ("masters", "dolce_vita", "countryside", "tropical", "animals", "classics")  # in the order of the page
 
 
 def gallery_sections(tutorials: list[dict], card: Callable[[dict], None]) -> None:
@@ -428,7 +428,7 @@ def gallery_sections(tutorials: list[dict], card: Callable[[dict], None]) -> Non
     only = st.pills(t("collection"), choices, format_func=lambda k: t("my_favourites" if k == "favourites" else f"collection_{k}"), key="collection_gallery", label_visibility="collapsed") if choices else None
     if only == "favourites":
         liked = favourites()
-        picture_grid([c for c in tutorials if c["painting"] in liked], "gallery_favourites", card)
+        picture_grid([c for c in tutorials if c["painting"] in liked], "gallery_favourites", card, per_row=4)
         for kind in ("masters", "easy"):
             coming_grid(tutorials, "liked", kind, liked)
         return
@@ -437,7 +437,7 @@ def gallery_sections(tutorials: list[dict], card: Callable[[dict], None]) -> Non
             if len(found) > 1:
                 st.header(t(f"collection_{k}"))
                 st.markdown(t(f"collection_{k}_lead"))
-            picture_grid(kept[k], f"gallery_{k}", card)
+            picture_grid(kept[k], f"gallery_{k}", card, per_row=4)
             if k == "masters":
                 coming_grid(tutorials, "gallery", "masters")
     if only is None:

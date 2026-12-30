@@ -14,8 +14,6 @@ from backend.config import PROJECT_ROOT
 from scripts import mini_courses
 
 OUT = PROJECT_ROOT / "frontend" / "static" / "collections"
-# The last word of the French title is the slug: keep it in the tutorial, for the hearts already given to stay with it.
-ANIMALS = {"Le westie": "The westie", "Le corgi": "The corgi", "Le lapin": "The rabbit", "Le chat": "The cat", "Le carlin": "The pug", "Le cocker": "The cocker spaniel"}
 
 
 def main() -> None:
@@ -26,11 +24,6 @@ def main() -> None:
         fr, en = t["title"].split(" ¦ ")
         with Image.open(mini_courses.OUT / "artworks" / mini_courses.course_ids(t)[1] / "original.png") as img:
             paintings.append((t["collection"], t["slug"], fr, en, img.convert("RGB")))
-    import animaux  # its folder is on the path once tutorials() has run
-
-    for (fr, _), img in zip(animaux.SERIES.items(), mini_courses.photograph(list(animaux.SERIES.values())), strict=True):
-        paintings.append(("animals", fr.split()[-1], fr, ANIMALS[fr], img))
-
     shutil.rmtree(OUT, ignore_errors=True)
     OUT.mkdir(parents=True)
     cards: dict[str, list[dict]] = {"dolce_vita": [], "countryside": [], "tropical": [], "animals": []}
