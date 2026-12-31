@@ -19,17 +19,15 @@ OUT = PROJECT_ROOT / "frontend" / "static" / "collections"
 def main() -> None:
     paintings = []  # (collection, slug, French and English titles, picture)
     for t in mini_courses.tutorials():
-        if t["collection"] == "classics":  # in the gallery only
-            continue
         fr, en = t["title"].split(" ¦ ")
         with Image.open(mini_courses.OUT / "artworks" / mini_courses.course_ids(t)[1] / "original.png") as img:
             paintings.append((t["collection"], t["slug"], fr, en, img.convert("RGB")))
     shutil.rmtree(OUT, ignore_errors=True)
     OUT.mkdir(parents=True)
-    cards: dict[str, list[dict]] = {"dolce_vita": [], "countryside": [], "tropical": [], "animals": [], "restroom": []}
+    cards: dict[str, list[dict]] = {"dolce_vita": [], "countryside": [], "tropical": [], "animals": [], "restroom": [], "classics": []}
     for collection, slug, fr, en, img in paintings:
         name = f"{collection}-{slug}.jpg"
-        img.resize((600, 800), Image.Resampling.LANCZOS).save(OUT / name, quality=86, optimize=True, progressive=True)
+        img.resize((600, 800) if img.height > img.width else (800, 600), Image.Resampling.LANCZOS).save(OUT / name, quality=86, optimize=True, progressive=True)
         cards[collection].append({"id": mini_courses.course_ids({"collection": collection, "slug": slug})[0], "image": name, "title": {"fr": fr, "en": en}})
     (OUT / "cards.json").write_text(json.dumps(cards, ensure_ascii=False, indent=1) + "\n", "utf-8")
     print(f"{len(paintings)} paintings written to {OUT}")

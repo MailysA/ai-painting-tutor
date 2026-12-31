@@ -9,6 +9,7 @@ import json
 import math
 import os
 import time
+from collections import Counter
 from collections.abc import Callable
 from datetime import datetime
 from pathlib import Path
@@ -551,23 +552,22 @@ def soon_html(p: dict) -> str:
 SOON_AT_ONCE = 8  # the others open on demand, so that the next section stays close
 
 
-def coming_grid(tutorials: list[dict], key: str, kind: str, only: set[str] | None = None, visitor: bool = False) -> None:
+def coming_grid(tutorials: list[dict], key: str, kind: str, only: set[str] | None = None) -> None:
     """One kind of painting at a time, under the tutorials of the same kind: "masters" (the landscapes) or "easy" (the drawn
-    collections). In colour, with a heart for the ones people would like to paint. only: keep these paintings; visitor: just look."""
+    collections). In colour, with a heart for the ones people would like to paint. only: keep these paintings."""
     cards = [p for p in coming_paintings(tutorials) if p["upright"] == (kind == "easy") and (only is None or p["painting"] in only)]
     if not cards:
         return
     st.html(landing.LOCK_CSS)
     st.subheader(t(f"coming_{kind}"))
-    st.markdown(t("coming_lead" if visitor else "coming_lead_vote"))
+    st.markdown(t("coming_lead_vote"))
 
     def grid(group: list[dict], part: str) -> None:
         with st.container(key=f"flow_{key}_{kind}_{part}"):
             for p in group:
                 with st.container(key=f"soon_{key}_{p['painting']}", gap=None):
                     st.html(soon_html(p))
-                    if not visitor:
-                        heart(p["painting"], p["title"], f"soon_{key}")
+                    heart(p["painting"], p["title"], f"soon_{key}")
 
     grid(cards[:SOON_AT_ONCE], "first")
     if rest := cards[SOON_AT_ONCE:]:
@@ -583,25 +583,16 @@ def public_photo(address: str) -> str:
         return ""
 
 
+MASTERS_SHOWN = 3  # a taste: the whole gallery is seen after signing in
+
+
 def landing_masters(tutorials: list[dict]) -> None:
-    """The landscapes that can already be painted, first on the page, then those to come."""
-    if masters := [c for c in tutorials if c.get("collection", "masters") == "masters"]:
+    """A few landscapes whose steps can be looked at, first on the page; the ones already at the top of the page only if there are no others."""
+    masters = [c for c in tutorials if c.get("collection", "masters") == "masters"]
+    masters.sort(key=lambda c: any(c["painting"] == f"met-{Path(f).stem.removeprefix('hero-')}" for f, _ in landing.HERO))
+    if masters:
         st.html(f'<section class="l-section"><h2>{html.escape(t("land_masters_title"))}</h2><p>{html.escape(t("land_masters_text"))}</p></section>')
-        picture_grid(masters, "landing", lambda c: tutorial_card(c, visitor=True))
-        coming_grid(tutorials, "landing", "masters", visitor=True)
-
-
-def landing_collection(tutorials: list[dict], name: str) -> None:
-    """The canvases of a collection: those that can already be painted open their preview, the others follow with a padlock."""
-    st.html(landing.LOCK_CSS)
-    with st.container(key=f"flow_landing_{name}"):
-        for c in tutorials:
-            if c.get("collection") == name:
-                with st.container(key=f"tile_landing_{c['id']}"):
-                    tutorial_card(c, visitor=True)
-        for p in coming_paintings(tutorials):
-            if p["collection"] == name:
-                st.html(soon_html(p))
+        picture_grid(masters[:MASTERS_SHOWN], "landing", lambda c: tutorial_card(c, visitor=True))
 
 
 # --------------------------------------------------------------------------- access
@@ -628,7 +619,7 @@ if (app_mode() == "public" and not signed_in()) or (app_mode() == "local" and "v
     catalogue = api("GET", "/catalogue", params={"lang": ss.lang}) or []
     landing.render(t, plans(), drips, swatch, lambda pid: pigment_name(pid, next(p["name"] for p in pigments() if p["id"] == pid), ss.lang),
                    lambda bid: t("pencil") if bid == "pencil" else brush_name(bid, next(b["name"] for b in brushes() if b["id"] == bid), ss.lang), ss.lang, sign_in,
-                   {c.get("collection", "masters") for c in catalogue}, lambda name: landing_collection(catalogue, name), lambda: landing_masters(catalogue),
+                   Counter(c.get("collection", "masters") for c in catalogue), lambda: landing_masters(catalogue),
                    [r | {"picture": public_photo(r["photo"])} for r in api("GET", "/reviews/public", params={"lang": ss.lang})])
     page_footer()
     st.stop()

@@ -1,0 +1,526 @@
+{
+ "title": {
+  "fr": "Coucher de soleil rouge",
+  "en": "Red Sunset"
+ },
+ "credit": "Arkhyp Kuindzhi, 1905–8",
+ "ratio": 1.406,
+ "original": "00-dbf2215a.jpg",
+ "steps": [
+  {
+   "image": "01-8e7e19bf.jpg",
+   "title": {
+    "fr": "Ébauchez la composition",
+    "en": "Sketch the composition"
+   },
+   "text": {
+    "fr": "Tracez légèrement l’horizon à environ 21 cm du haut, presque droit sur toute la largeur.",
+    "en": "Lightly draw the horizon about 21 cm from the top, almost straight across the full width."
+   },
+   "brush": "pencil",
+   "mixes": []
+  },
+  {
+   "image": "02-3b4047d3.jpg",
+   "title": {
+    "fr": "Posez le ciel rouge",
+    "en": "Lay in the red sky"
+   },
+   "text": {
+    "fr": "Tenez le pinceau plat à plat contre la toile et chargez-le de peinture crémeuse, avec très peu d’eau.",
+    "en": "Hold the flat brush flat against the canvas and load it with creamy paint and very little water."
+   },
+   "brush": "flat",
+   "mixes": [
+    {
+     "name": {
+      "fr": "rouille orangée",
+      "en": "orange rust"
+     },
+     "hex": "#943B04",
+     "parts": [
+      [
+       "primary_red",
+       "#D7262B",
+       {
+        "fr": "une noisette",
+        "en": "a hazelnut"
+       }
+      ],
+      [
+       "primary_yellow",
+       "#F4D21F",
+       {
+        "fr": "une noisette",
+        "en": "a hazelnut"
+       }
+      ],
+      [
+       "titanium_white",
+       "#FAFAF7",
+       {
+        "fr": "une noisette",
+        "en": "a hazelnut"
+       }
+      ],
+      [
+       "primary_blue",
+       "#1E5BA8",
+       {
+        "fr": "une lentille",
+        "en": "a lentil"
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "image": "03-c823f15f.jpg",
+   "title": {
+    "fr": "Réchauffez le ciel",
+    "en": "Warm up the sky"
+   },
+   "text": {
+    "fr": "Chargez le pinceau plat d’une couche mince d’ocre brun et balayez horizontalement le haut du ciel.",
+    "en": "Load the flat brush with a thin layer of ochre brown and sweep horizontally across the top of the sky."
+   },
+   "brush": "flat",
+   "mixes": [
+    {
+     "name": {
+      "fr": "orange ambré",
+      "en": "amber orange"
+     },
+     "hex": "#9D5403",
+     "parts": [
+      [
+       "titanium_white",
+       "#FAFAF7",
+       {
+        "fr": "2 noisettes",
+        "en": "2 hazelnuts"
+       }
+      ],
+      [
+       "primary_yellow",
+       "#F4D21F",
+       {
+        "fr": "une noisette",
+        "en": "a hazelnut"
+       }
+      ],
+      [
+       "primary_red",
+       "#D7262B",
+       {
+        "fr": "3 petits pois",
+        "en": "3 peas"
+       }
+      ],
+      [
+       "primary_blue",
+       "#1E5BA8",
+       {
+        "fr": "une lentille",
+        "en": "a lentil"
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "image": "04-f9f05e68.jpg",
+   "title": {
+    "fr": "Complétez le ciel",
+    "en": "Complete the sky"
+   },
+   "text": {
+    "fr": "Avec le pinceau plat chargé de peinture crémeuse, étendez l’orange ambré vers le bas jusqu’à l’horizon.",
+    "en": "With the flat brush loaded with creamy paint, extend the amber orange down to the horizon."
+   },
+   "brush": "flat",
+   "mixes": [
+    {
+     "name": {
+      "fr": "orange ambré",
+      "en": "amber orange"
+     },
+     "hex": "#9D5403",
+     "parts": [
+      [
+       "titanium_white",
+       "#FAFAF7",
+       {
+        "fr": "une noisette",
+        "en": "a hazelnut"
+       }
+      ],
+      [
+       "primary_yellow",
+       "#F4D21F",
+       {
+        "fr": "3 petits pois",
+        "en": "3 peas"
+       }
+      ],
+      [
+       "primary_red",
+       "#D7262B",
+       {
+        "fr": "2 petits pois",
+        "en": "2 peas"
+       }
+      ],
+      [
+       "primary_blue",
+       "#1E5BA8",
+       {
+        "fr": "un grain de riz",
+        "en": "a grain of rice"
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "image": "05-cd36c62f.jpg",
+   "title": {
+    "fr": "Tracez l’horizon",
+    "en": "Draw the horizon"
+   },
+   "text": {
+    "fr": "Chargez le pinceau rond de peu de brun rouge sombre, avec une peinture crémeuse.",
+    "en": "Load the round brush with a little dark red-brown, using creamy paint."
+   },
+   "brush": "round",
+   "mixes": [
+    {
+     "name": {
+      "fr": "brun rouge sombre",
+      "en": "dark red-brown"
+     },
+     "hex": "#5A2510",
+     "parts": [
+      [
+       "primary_red",
+       "#D7262B",
+       {
+        "fr": "2 noisettes",
+        "en": "2 hazelnuts"
+       }
+      ],
+      [
+       "primary_yellow",
+       "#F4D21F",
+       {
+        "fr": "2 noisettes",
+        "en": "2 hazelnuts"
+       }
+      ],
+      [
+       "primary_blue",
+       "#1E5BA8",
+       {
+        "fr": "2 lentilles",
+        "en": "2 lentils"
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "image": "06-d579a650.jpg",
+   "title": {
+    "fr": "Peignez mer et reflet",
+    "en": "Paint the sea and its reflection"
+   },
+   "text": {
+    "fr": "Tenez le pinceau plat horizontal et peignez la mer en bandes crémeuses de brun presque noir.",
+    "en": "Hold the flat brush horizontally and paint the sea in creamy bands of near-black brown."
+   },
+   "brush": "flat",
+   "mixes": [
+    {
+     "name": {
+      "fr": "brun presque noir",
+      "en": "near-black brown"
+     },
+     "hex": "#3C1A12",
+     "parts": [
+      [
+       "primary_red",
+       "#D7262B",
+       {
+        "fr": "2 noisettes",
+        "en": "2 hazelnuts"
+       }
+      ],
+      [
+       "primary_yellow",
+       "#F4D21F",
+       {
+        "fr": "2 petits pois",
+        "en": "2 peas"
+       }
+      ],
+      [
+       "primary_blue",
+       "#1E5BA8",
+       {
+        "fr": "un petit pois",
+        "en": "a pea"
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "image": "07-d1a4df5e.jpg",
+   "title": {
+    "fr": "Assombrissez le rivage",
+    "en": "Darken the shore"
+   },
+   "text": {
+    "fr": "Chargez le pinceau plat de brun noir profond, avec très peu d’eau.",
+    "en": "Load the flat brush with deep black-brown and very little water."
+   },
+   "brush": "flat",
+   "mixes": [
+    {
+     "name": {
+      "fr": "brun noir profond",
+      "en": "deep black-brown"
+     },
+     "hex": "#2E120E",
+     "parts": [
+      [
+       "primary_red",
+       "#D7262B",
+       {
+        "fr": "3 noisettes",
+        "en": "3 hazelnuts"
+       }
+      ],
+      [
+       "primary_blue",
+       "#1E5BA8",
+       {
+        "fr": "2 petits pois",
+        "en": "2 peas"
+       }
+      ],
+      [
+       "primary_yellow",
+       "#F4D21F",
+       {
+        "fr": "un petit pois",
+        "en": "a pea"
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "image": "08-f66d1108.jpg",
+   "title": {
+    "fr": "Ajoutez la lueur rouge",
+    "en": "Add the red glow"
+   },
+   "text": {
+    "fr": "Avec le pinceau rond presque sec, posez le rouge orange lumineux en touches autour du soleil.",
+    "en": "With the round brush almost dry, dab the glowing red-orange around the sun."
+   },
+   "brush": "round",
+   "mixes": [
+    {
+     "name": {
+      "fr": "rouge orange lumineux",
+      "en": "glowing red-orange"
+     },
+     "hex": "#B72E03",
+     "parts": [
+      [
+       "titanium_white",
+       "#FAFAF7",
+       {
+        "fr": "3 petits pois",
+        "en": "3 peas"
+       }
+      ],
+      [
+       "primary_red",
+       "#D7262B",
+       {
+        "fr": "2 lentilles",
+        "en": "2 lentils"
+       }
+      ],
+      [
+       "primary_yellow",
+       "#F4D21F",
+       {
+        "fr": "2 lentilles",
+        "en": "2 lentils"
+       }
+      ],
+      [
+       "primary_blue",
+       "#1E5BA8",
+       {
+        "fr": "une lentille",
+        "en": "a lentil"
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "image": "09-fceed7c3.jpg",
+   "title": {
+    "fr": "Formez les nuages sombres",
+    "en": "Shape the dark clouds"
+   },
+   "text": {
+    "fr": "Chargez légèrement l’éponge essorée de brun rouge sombre et tapotez les bosses du grand nuage.",
+    "en": "Lightly load the wrung-out sponge with dark red-brown and dab the bumps of the large cloud."
+   },
+   "brush": "round",
+   "mixes": [
+    {
+     "name": {
+      "fr": "brun rouge sombre",
+      "en": "dark red-brown"
+     },
+     "hex": "#5A2510",
+     "parts": [
+      [
+       "primary_red",
+       "#D7262B",
+       {
+        "fr": "une noisette",
+        "en": "a hazelnut"
+       }
+      ],
+      [
+       "primary_yellow",
+       "#F4D21F",
+       {
+        "fr": "une noisette",
+        "en": "a hazelnut"
+       }
+      ],
+      [
+       "primary_blue",
+       "#1E5BA8",
+       {
+        "fr": "une lentille",
+        "en": "a lentil"
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "image": "10-649b6292.jpg",
+   "title": {
+    "fr": "Étirez les nuées basses",
+    "en": "Stretch the low clouds"
+   },
+   "text": {
+    "fr": "Tirez au pinceau rond des bandes de brun rouge sombre sous le nuage, en mouvements horizontaux étirés.",
+    "en": "With the round brush, pull bands of dark red-brown under the cloud in long horizontal movements."
+   },
+   "brush": "round",
+   "mixes": [
+    {
+     "name": {
+      "fr": "brun rouge sombre",
+      "en": "dark red-brown"
+     },
+     "hex": "#5A2510",
+     "parts": [
+      [
+       "primary_red",
+       "#D7262B",
+       {
+        "fr": "une noisette",
+        "en": "a hazelnut"
+       }
+      ],
+      [
+       "primary_yellow",
+       "#F4D21F",
+       {
+        "fr": "une noisette",
+        "en": "a hazelnut"
+       }
+      ],
+      [
+       "primary_blue",
+       "#1E5BA8",
+       {
+        "fr": "une lentille",
+        "en": "a lentil"
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "image": "11-f18f0ed4.jpg",
+   "title": {
+    "fr": "Terminez le rivage",
+    "en": "Finish the shore"
+   },
+   "text": {
+    "fr": "Tapotez le rivage avec l’éponge essorée chargée de brun noir profond, en masses basses et irrégulières.",
+    "en": "Dab the shore with the wrung-out sponge loaded with deep black-brown, in low, irregular masses."
+   },
+   "brush": "detail",
+   "mixes": [
+    {
+     "name": {
+      "fr": "brun noir profond",
+      "en": "deep black-brown"
+     },
+     "hex": "#2E120E",
+     "parts": [
+      [
+       "primary_red",
+       "#D7262B",
+       {
+        "fr": "une noisette",
+        "en": "a hazelnut"
+       }
+      ],
+      [
+       "primary_blue",
+       "#1E5BA8",
+       {
+        "fr": "2 lentilles",
+        "en": "2 lentils"
+       }
+      ],
+      [
+       "primary_yellow",
+       "#F4D21F",
+       {
+        "fr": "une lentille",
+        "en": "a lentil"
+       }
+      ]
+     ]
+    }
+   ]
+  }
+ ]
+}

@@ -241,18 +241,17 @@ new JPEG is made from its pixels, without the hidden data (place, date, phone), 
 
 **Printing.** `GET /courses/{id}/print.pdf?size=13x18|a4|30x40` gives the finished picture alone, never cropped.
 
-**Landing page tutorial**: the page plays a real tutorial, step by step. Export one with
-`python -m scripts.make_showcase <course id> --title "…" --credit "…"`; it writes `frontend/static/showcase/`, which is
+**Landing page tutorials**: the page plays two real tutorials, step by step: an easy painting and an old master. Export one with
+`python -m scripts.make_showcase easy|master <course id> --title "…" --credit "…"`; it writes `frontend/static/showcase/`, which is
 public: only use a painting you have the right to publish. The English texts come from the tutorial's translation;
 add them by hand in `demo.json` when it has none.
 
 **The Great Wave** (`designs/mini-tableaux/vague.py`, `vague_tutoriel.py`): a simplified drawing after Hokusai's print (public
-domain, Met 45434), on a landscape 20 × 15 cm canvas. It has its own section, “Little classics”,
-in the gallery only. The print itself is not in the bank: the painting model gave no usable steps for it.
+domain, Met 45434), on a landscape 20 × 15 cm canvas. It has its own section, “Little classics”. The print itself is not in the bank: the painting model gave no usable steps for it.
 Three more follow it (`estampes.py`, `estampes_tutoriels.py`): a bird and a cherry tree, and cranes, both freely drawn after
 Hokusai, and a bunch of poppies, which is an original composition and does not carry the painter's name.
 
-**Landing page collections**: `python -m scripts.mini_courses`, then `python -m scripts.make_collections`, write the 32
+**Landing page collections**: `python -m scripts.mini_courses`, then `python -m scripts.make_collections`, write the 36
 pictures of `frontend/static/collections/`. A collection is marked “Coming soon” until its tutorials are in the gallery.
 
 **Publishing the drawn tutorials**: `python -m scripts.publish_drawn` shows what would be sent, `--write` sends it to the real

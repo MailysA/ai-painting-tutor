@@ -264,5 +264,39 @@
     "en": "The frog"
    }
   }
+ ],
+ "classics": [
+  {
+   "id": "39083c15ac81574394334cd58b2a9598",
+   "image": "classics-vague.jpg",
+   "title": {
+    "fr": "La grande vague",
+    "en": "The Great Wave"
+   }
+  },
+  {
+   "id": "e9f3f5d7957b5338b3a7ff28281cc1cc",
+   "image": "classics-oiseau.jpg",
+   "title": {
+    "fr": "L'oiseau et le cerisier",
+    "en": "The bird and the cherry tree"
+   }
+  },
+  {
+   "id": "6908defa0e4055ea8090ef4f42ff0623",
+   "image": "classics-bouquet_coquelicots.jpg",
+   "title": {
+    "fr": "Le bouquet de coquelicots",
+    "en": "The bunch of poppies"
+   }
+  },
+  {
+   "id": "16ebc4fb16385afbb58363707d72329c",
+   "image": "classics-grues.jpg",
+   "title": {
+    "fr": "Les grues",
+    "en": "The cranes"
+   }
+  }
  ]
 }

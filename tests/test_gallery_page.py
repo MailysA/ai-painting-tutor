@@ -133,7 +133,7 @@ def test_the_review_and_the_photo_are_one_click_away_before_every_step_is_ticked
 def test_the_public_page_opens_with_the_old_masters_then_the_easy_collections(monkeypatch):
     buf = io.BytesIO()
     Image.new("RGB", (40, 30), "olive").save(buf, format="JPEG")
-    answers = {"/health": {"app_mode": "public", "llm_provider": "mock"}, "/plans": [{"id": "free", "price_eur_month": 0, "full_gallery": False, "available": True}], "/catalogue": [CARD], "/reviews/public": [],
+    answers = {"/health": {"app_mode": "public", "llm_provider": "mock"}, "/plans": [{"id": "free", "price_eur_month": 0, "full_gallery": False, "available": True}], "/catalogue": [CARD, *({**CARD, "id": f"m{i}", "painting": f"met-{i}", "title": f"Lake {i}"} for i in range(5))], "/reviews/public": [],
                "/knowledge/pigments": [p.model_dump() for p in knowledge.pigments().values()], "/knowledge/brushes": [b.model_dump() for b in knowledge.brushes().values()]}
 
     def answer(method, url, **kw):
@@ -148,8 +148,10 @@ def test_the_public_page_opens_with_the_old_masters_then_the_easy_collections(mo
     assert not page.exception and not page.error
     shown = "".join(h.proto.body for h in page.get("html"))
     lang = page.session_state["lang"]
-    places = [shown.index(x) for x in (i18n.t("land_masters_title", lang), "Wheat", 'class="soon-card', i18n.t("land_collections_title", lang))]
+    places = [shown.index(x) for x in (i18n.t("land_masters_title", lang), "Lake 0", "Lake 2", i18n.t("land_collections_title", lang))]
     assert places == sorted(places)
+    assert "Lake 3" not in shown and "Wheat" not in shown and 'class="soon-card' not in shown  # an overview: the rest after signing in
+    assert i18n.t("land_see_all", lang, n=6) in [b.label for b in page.button]
 
 
 def test_signing_in_from_a_painting_opens_it_when_the_public_page_is_previewed(monkeypatch):

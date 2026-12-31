@@ -43,21 +43,28 @@ CSS = """
     box-shadow: 0 0 0 1px rgba(23,25,58,.06), 4px 4px 0 #E6DBC6, 0 26px 34px -18px rgba(16,25,79,.55); }
   .l-wall { display: grid; grid-template-columns: 1.55fr 1fr; gap: 1.3rem; max-width: 30rem; margin-left: auto; align-items: center; }
   .l-wall img:first-child { grid-row: 1 / 3; }
-  .l-set { margin: 0 0 3.4rem; }
-  .l-set header { display: flex; flex-wrap: wrap; align-items: baseline; gap: .3rem 1rem; margin: 0 0 1.2rem; }
-  .l-set h3 { font: 800 1.7rem/1.1 'Bricolage Grotesque', sans-serif !important; letter-spacing: -.02em; color: #17193A; margin: 0; padding: 0; }
-  .l-set header p { margin: 0; flex-basis: 100%; font-size: 1.05rem; line-height: 1.5; color: #55566F; }
-  .l-set .soon { background: #17193A; color: #FFFFFF; border-radius: 999px; padding: .2rem .8rem; font-weight: 600; font-size: .85rem; }
-  .l-set ul { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 1.3rem; }
-  .l-set li { margin: 0; padding: 0; font-weight: 600; font-size: .95rem; line-height: 1.3; color: #17193A; }
-  .l-set li img { margin-bottom: .9rem; }
+  .l-sets { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 2.6rem clamp(1.4rem, 3cqw, 2.6rem); }
+  .l-set h3 { font: 800 1.35rem/1.15 'Bricolage Grotesque', sans-serif !important; letter-spacing: -.02em; color: #17193A; margin: 1.3rem 0 0; padding: 0; }
+  .l-set p { margin: .35rem 0 0; font-size: 1rem; line-height: 1.45; color: #55566F; }
+  .l-set .count { display: inline-block; margin-top: .7rem; background: #F6E3B4; color: #17193A; border-radius: 999px; padding: .2rem .8rem; font-weight: 600; font-size: .85rem; }
+  /* Three canvases of the collection, the middle one in front. */
+  .l-trio { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: center; padding: 0 4%; }
+  .l-trio img { width: 118%; margin-left: -9%; transform: rotate(-4deg) scale(.88); }
+  .l-trio img:nth-child(2) { position: relative; z-index: 1; transform: none; }
+  .l-trio img:nth-child(3) { transform: rotate(4deg) scale(.88); }
+  .st-key-landing_all { margin-top: 2.6rem; }
   .l-for { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1.4rem clamp(1.4rem, 3cqw, 3rem); }
   .l-for h3 { font: 700 1.3rem/1.2 'Bricolage Grotesque', sans-serif !important; margin: 0; padding: 0; color: #2236B0; }
   .l-for p { font-size: 1.05rem; line-height: 1.55; margin: .6rem 0 0; color: #17193A; }
 
   /* The tutorial, played step by step. */
-  .l-demo { display: grid; grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr); gap: 1.8rem clamp(1.6rem, 4cqw, 4rem); align-items: start; }
-  .l-stage { width: min(100%, calc(66vh * var(--ratio))); justify-self: center; position: relative; aspect-ratio: var(--ratio); border-radius: 3px; background: #FFFDF8;
+  .l-demo { max-width: 58rem; display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 1.8rem clamp(1.6rem, 4cqw, 4rem); align-items: start; }
+  .l-demo.off { display: none; }
+  .l-choose { display: flex; flex-wrap: wrap; gap: .7rem; margin: 0 0 1.6rem; }
+  .l-choose button { border: 1.5px solid #2236B0; background: #FFFFFF; color: #2236B0; border-radius: 999px; padding: .6rem 1.3rem; font: 600 1rem 'Instrument Sans', sans-serif; cursor: pointer; }
+  .l-choose button.on { background: #2236B0; color: #FFFFFF; }
+  .l-choose button:focus-visible { outline: 3px solid #F5B31B; outline-offset: 3px; }
+  .l-stage { width: calc(min(42vh, 21rem) * var(--ratio)); max-width: 100%; justify-self: center; position: relative; aspect-ratio: var(--ratio); border-radius: 3px; background: #FFFDF8;
     box-shadow: 0 0 0 1px rgba(23,25,58,.06), 6px 6px 0 #E6DBC6, 0 44px 60px -30px rgba(16,25,79,.65); }
   .l-stage img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; border-radius: 3px; opacity: 0; transition: opacity .9s ease; }
   .l-stage img.on { opacity: 1; }
@@ -72,7 +79,7 @@ CSS = """
   .l-blend { display: flex; flex-wrap: wrap; align-items: center; margin-top: 1rem; }
   .l-blend b { flex-basis: 100%; font-size: 1rem; color: #17193A; }
   .l-strip { grid-column: 1 / -1; display: flex; gap: 10px; overflow-x: auto; padding: 6px 4px 10px; }
-  .l-strip button { flex: 1 0 74px; min-width: 74px; padding: 0; border: 0; background: none; cursor: pointer; color: #55566F; font: 600 .92rem 'Instrument Sans', sans-serif; }
+  .l-strip button { flex: 1 0 60px; min-width: 60px; padding: 0; border: 0; background: none; cursor: pointer; color: #55566F; font: 600 .92rem 'Instrument Sans', sans-serif; }
   .l-strip img { width: 100%; aspect-ratio: 1.25; object-fit: cover; border-radius: 8px; display: block; opacity: .62; transition: opacity .3s, box-shadow .3s; }
   .l-strip span { display: block; margin-top: .4rem; }
   .l-strip button:hover img, .l-strip button.past img, .l-strip button.on img { opacity: 1; }
@@ -109,7 +116,8 @@ CSS = """
   @media (max-width: 720px) {
     .st-key-landing_hero { margin-top: 13.5rem; }
     .l-wall { margin: 1.5rem auto 0; max-width: 22rem; }
-    .l-set ul { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1.1rem .9rem; }
+    .l-sets { grid-template-columns: minmax(0, 1fr); }
+    .l-trio { padding: 0 12%; }
     .l-for { grid-template-columns: minmax(0, 1fr); }
     .l-demo { grid-template-columns: minmax(0, 1fr); }
     .l-strip { grid-row: 2; }
@@ -120,29 +128,39 @@ CSS = """
 """
 
 
-def demo() -> dict | None:
-    path = SHOWCASE / "demo.json"
-    return json.loads(path.read_text("utf-8")) if path.exists() else None
+EXAMPLES = ("easy", "master")  # in the order of the page
 
 
-def demo_html(d: dict, t: Callable[..., str], lang: str, swatch: Callable[..., str], pigment: Callable[[str], str], brush: Callable[[str], str]) -> str:
+def demos() -> dict[str, dict]:
+    """The tutorials played on the page: a drawn painting and an old master."""
+    return {k: json.loads(path.read_text("utf-8")) for k in EXAMPLES if (path := SHOWCASE / k / "demo.json").exists()}
+
+
+def demo_html(d: dict, example: str, shown: bool, t: Callable[..., str], lang: str, swatch: Callable[..., str], pigment: Callable[[str], str], brush: Callable[[str], str]) -> str:
     def say(texts: dict) -> str:
         return html.escape(texts.get(lang) or next(iter(texts.values())))
 
     n, colon = len(d["steps"]), t("colon")
     pictures = [(d["original"], t("land_original"))] + [(s["image"], s["title"].get(lang) or next(iter(s["title"].values()))) for s in d["steps"]]
-    stage = "".join(f'<img src="app/static/showcase/{f}" alt="{html.escape(a)}"{" class=on" if i == 0 else ""}>' for i, (f, a) in enumerate(pictures))
+    stage = "".join(f'<img src="app/static/showcase/{example}/{f}" alt="{html.escape(a)}"{" class=on" if i == 0 else ""}>' for i, (f, a) in enumerate(pictures))
     panels = [f'<div class="l-step on"><p class="count">{html.escape(t("land_original"))}</p><h3>{say(d["title"])}</h3><p class="do">{html.escape(t("land_original_text", n=n))}</p></div>']
     for i, s in enumerate(d["steps"], 1):
         blends = "".join(f'<div class="l-blend"><b>{say(m["name"]).capitalize()}</b>'
                          + "".join(swatch(h, f"{pigment(p)}{colon}{q[lang]}") for p, h, q in m["parts"]) + "</div>" for m in s["mixes"][:1])
         panels.append(f'<div class="l-step"><p class="count">{html.escape(t("step_of", i=i, n=n))}</p><h3>{say(s["title"])}</h3>'
                       f'<p class="do">{say(s["text"])}</p><span class="pill olive">{html.escape(brush(s["brush"]))}</span>{blends}</div>')
-    strip = "".join(f'<button type="button"><img src="app/static/showcase/{f}" alt="" loading="lazy"><span>{html.escape(t("land_original_short") if i == 0 else str(i))}</span></button>'
+    strip = "".join(f'<button type="button"><img src="app/static/showcase/{example}/{f}" alt="" loading="lazy"><span>{html.escape(t("land_original_short") if i == 0 else str(i))}</span></button>'
                     for i, (f, _) in enumerate(pictures))
-    return (f'<div class="l-demo" style="--ratio:{d["ratio"]}"><div class="l-stage">{stage}</div><div class="l-panel">{"".join(panels)}</div>'
+    return (f'<div class="l-demo{"" if shown else " off"}" style="--ratio:{d["ratio"]}"><div class="l-stage">{stage}</div><div class="l-panel">{"".join(panels)}</div>'
             f'<div class="l-strip">{strip}</div><div class="l-credit"><button type="button" class="l-play" data-play="{html.escape(t("land_play"))}" '
-            f'data-stop="{html.escape(t("land_stop"))}">{html.escape(t("land_play"))}</button><span>{", ".join(x for x in (say(d["title"]), html.escape(d["credit"])) if x)}. {html.escape(t("land_real"))}</span></div></div>')
+            f'data-stop="{html.escape(t("land_stop"))}">{html.escape(t("land_play"))}</button><span>{", ".join(x for x in (say(d["title"]), html.escape(d["credit"])) if x)}. {html.escape(t(f"land_real_{example}"))}</span></div></div>')
+
+
+def demos_html(found: dict[str, dict], *how) -> str:
+    """The examples, one shown at a time, with a button for each when there are several."""
+    t = how[0]
+    choice = "".join(f'<button type="button" class="{"on" if i == 0 else ""}" aria-pressed="{"true" if i == 0 else "false"}">{html.escape(t(f"land_example_{k}"))}</button>' for i, k in enumerate(found))
+    return (f'<div class="l-choose">{choice}</div>' if len(found) > 1 else "") + "".join(demo_html(d, k, i == 0, *how) for i, (k, d) in enumerate(found.items()))
 
 
 # On a painting whose tutorial does not exist yet: a padlock and the word, over the picture in full colour.
@@ -162,12 +180,12 @@ def collections() -> dict[str, list[dict]]:
     return json.loads((COLLECTIONS / "cards.json").read_text("utf-8"))
 
 
-def collection_html(name: str, cards: list[dict], ready: bool, t: Callable[..., str], lang: str) -> str:
-    """A collection. Its canvases are only pictures while its tutorials are not in the gallery; then the page draws them itself."""
-    soon = "" if ready else f'<span class="soon">{html.escape(t("coming"))}</span>'
-    canvases = "".join(f'<li>{locked(f"""<img class="l-canvas" src="app/static/collections/{c["image"]}" alt="" loading="lazy">""", t)}{html.escape(c["title"][lang])}</li>' for c in cards)
-    return (f'<section class="l-set"><header><h3>{html.escape(t(f"collection_{name}"))}</h3>{soon}<p>{html.escape(t(f"collection_{name}_lead"))}</p></header>'
-            f"{'' if ready else f'<ul>{canvases}</ul>'}</section>")
+def collection_html(name: str, cards: list[dict], count: int, t: Callable[..., str], lang: str) -> str:
+    """A taste of a collection: three of its canvases and how many there are. The rest is seen after signing in."""
+    canvases = "".join(f'<img class="l-canvas" src="app/static/collections/{c["image"]}" alt="{html.escape(c["title"][lang])}" loading="lazy">' for c in cards[:3])
+    number = t("land_count", n=count) if count else t("coming")
+    return (f'<article class="l-set"><div class="l-trio">{canvases}</div><h3>{html.escape(t(f"collection_{name}"))}</h3>'
+            f'<p>{html.escape(t(f"collection_{name}_lead"))}</p><span class="count">{html.escape(number)}</span></article>')
 
 
 FACES = {1: "\U0001F61E", 2: "\U0001F641", 3: "\U0001F610", 4: "\U0001F642", 5: "\U0001F600"}
@@ -201,10 +219,10 @@ PLAN_COLOURS = ("#0B7A5E", "#2236B0", "#E5391E")
 
 def render(t: Callable[..., str], plans: list[dict], drips: Callable[..., None], swatch: Callable[..., str],
            pigment: Callable[[str], str], brush: Callable[[str], str], lang: str, sign_in: Callable[[], None],
-           ready: set[str], collection: Callable[[str], None], masters: Callable[[], None], reviews: list[dict]) -> None:
-    """`reviews`: chosen by the administrator. `ready`: collections with tutorials in the gallery. `collection`: draws the canvases of one of them; `masters`: the section of the old masters, first on the page."""
+           counts: dict[str, int], masters: Callable[[], None], reviews: list[dict]) -> None:
+    """`reviews`: chosen by the administrator. `counts`: tutorials of each collection in the gallery. `masters`: the section of the old masters, first on the page."""
     sets = collections()
-    st.html(CSS + LOCK_CSS)
+    st.html(CSS)
     drips(short=True)
     with st.container(key="landing_hero"):
         words, wall = st.columns([1.15, 1], gap="large", vertical_alignment="center")
@@ -217,17 +235,18 @@ def render(t: Callable[..., str], plans: list[dict], drips: Callable[..., None],
     masters()
 
     st.html(f'<section class="l-section"><h2>{html.escape(t("land_collections_title"))}</h2><p>{html.escape(t("land_collections_text"))}</p></section>')
-    for name, cards in sets.items():
-        st.html(collection_html(name, cards, name in ready, t, lang))
-        if name in ready:
-            collection(name)
+    st.html('<div class="l-sets">' + "".join(collection_html(name, cards, counts.get(name, 0), t, lang) for name, cards in sets.items()) + "</div>")
+    if total := sum(counts.values()):
+        with st.container(key="landing_all", horizontal_alignment="center"):
+            if st.button(t("land_see_all", n=total), type="primary", icon=":material/login:", key="sign_in_collections"):
+                sign_in()
 
     reasons = "".join(f'<div><h3>{html.escape(t(f"land_for_{k}"))}</h3><p>{html.escape(t(f"land_for_{k}_text"))}</p></div>' for k in ("draw", "kit", "fail"))
     st.html(f'<section class="l-section"><h2>{html.escape(t("land_for_title"))}</h2></section><div class="l-for">{reasons}</div>')
 
-    if tutorial := demo():
-        st.html(f'<section class="l-section"><h2>{html.escape(t("land_result_title", n=len(tutorial["steps"])))}</h2><p>{html.escape(t("land_result_text"))}</p></section>')
-        st.html(demo_html(tutorial, t, lang, swatch, pigment, brush) + f"<script>{PLAYER.read_text('utf-8')}</script>", unsafe_allow_javascript=True)
+    if examples := demos():
+        st.html(f'<section class="l-section"><h2>{html.escape(t("land_result_title"))}</h2><p>{html.escape(t("land_result_text"))}</p></section>')
+        st.html(demos_html(examples, t, lang, swatch, pigment, brush) + f"<script>{PLAYER.read_text('utf-8')}</script>", unsafe_allow_javascript=True)
 
     target, parts = EXAMPLE_MIX
     recipe = "".join(swatch(hex_, f"{pigment(pid)}{t('colon')}{amount[lang]}") for pid, hex_, amount in parts)

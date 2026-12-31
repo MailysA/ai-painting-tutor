@@ -1,0 +1,407 @@
+{
+ "title": {
+  "fr": "Le corgi",
+  "en": "The corgi"
+ },
+ "credit": "",
+ "ratio": 0.75,
+ "original": "00-62ea9354.jpg",
+ "steps": [
+  {
+   "image": "01-8aafb2ab.jpg",
+   "title": {
+    "fr": "Le fond bleu ciel",
+    "en": "The sky blue background"
+   },
+   "text": {
+    "fr": "Préparez une bonne quantité de bleu ciel : il est difficile de refaire exactement la même couleur.",
+    "en": "Mix plenty of sky blue: it is hard to match the same colour twice."
+   },
+   "brush": "flat",
+   "mixes": [
+    {
+     "name": {
+      "fr": "bleu ciel",
+      "en": "sky blue"
+     },
+     "hex": "#86B6CC",
+     "parts": [
+      [
+       "titanium_white",
+       "#FAFAF7",
+       {
+        "fr": "2 noisettes",
+        "en": "2 hazelnuts"
+       }
+      ],
+      [
+       "primary_blue",
+       "#1E5BA8",
+       {
+        "fr": "une lentille",
+        "en": "a lentil"
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "image": "02-e31bdf9b.jpg",
+   "title": {
+    "fr": "Les rayures du mur",
+    "en": "The wall stripes"
+   },
+   "text": {
+    "fr": "Tous les 2,5 cm, faites une petite marque au crayon en haut et en bas de la toile.",
+    "en": "Every 2.5 cm, make a small pencil mark at the top and bottom of the canvas."
+   },
+   "brush": "flat",
+   "mixes": [
+    {
+     "name": {
+      "fr": "crème",
+      "en": "cream"
+     },
+     "hex": "#FBE6CB",
+     "parts": [
+      [
+       "titanium_white",
+       "#FAFAF7",
+       {
+        "fr": "2 noisettes",
+        "en": "2 hazelnuts"
+       }
+      ],
+      [
+       "primary_yellow",
+       "#F4D21F",
+       {
+        "fr": "un grain de riz",
+        "en": "a grain of rice"
+       }
+      ],
+      [
+       "primary_red",
+       "#D7262B",
+       {
+        "fr": "un grain de riz",
+        "en": "a grain of rice"
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "image": "03-8f442963.jpg",
+   "title": {
+    "fr": "Reporter le dessin",
+    "en": "Transfer the drawing"
+   },
+   "text": {
+    "fr": "Imprimez le modèle à 100 %, sans ajustement : il fait la taille de la toile, 15 × 20 cm.",
+    "en": "Print the model at 100%, with no scaling: it is the size of the canvas, 15 × 20 cm."
+   },
+   "brush": "pencil",
+   "mixes": []
+  },
+  {
+   "image": "04-b3fefb62.jpg",
+   "title": {
+    "fr": "Le corps",
+    "en": "The body"
+   },
+   "text": {
+    "fr": "Peignez les épaules en orange, en deux couches : les rayures ne doivent plus se voir.",
+    "en": "Paint the shoulders orange, in two coats: the stripes must not show through."
+   },
+   "brush": "flat",
+   "mixes": [
+    {
+     "name": {
+      "fr": "orange",
+      "en": "orange"
+     },
+     "hex": "#E8691F",
+     "parts": [
+      [
+       "primary_yellow",
+       "#F4D21F",
+       {
+        "fr": "2 noisettes",
+        "en": "2 hazelnuts"
+       }
+      ],
+      [
+       "primary_red",
+       "#D7262B",
+       {
+        "fr": "2 lentilles",
+        "en": "2 lentils"
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "image": "05-a60eeb58.jpg",
+   "title": {
+    "fr": "La tête",
+    "en": "The head"
+   },
+   "text": {
+    "fr": "Peignez le contour en orange, puis remplissez, y compris sous le futur masque blanc.",
+    "en": "Paint the outline orange, then fill it in, including under the future white mask."
+   },
+   "brush": "round",
+   "mixes": [
+    {
+     "name": {
+      "fr": "orange",
+      "en": "orange"
+     },
+     "hex": "#E8691F",
+     "parts": [
+      [
+       "primary_yellow",
+       "#F4D21F",
+       {
+        "fr": "une noisette",
+        "en": "a hazelnut"
+       }
+      ],
+      [
+       "primary_red",
+       "#D7262B",
+       {
+        "fr": "une lentille",
+        "en": "a lentil"
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "image": "06-76a0321b.jpg",
+   "title": {
+    "fr": "L'ombre et les oreilles",
+    "en": "The shadow and the ears"
+   },
+   "text": {
+    "fr": "Peignez un croissant rouille sur la joue droite, du bas de l'oreille au menton.",
+    "en": "Paint a rust crescent on the right cheek, from below the ear to the chin."
+   },
+   "brush": "round",
+   "mixes": [
+    {
+     "name": {
+      "fr": "rouille",
+      "en": "rust"
+     },
+     "hex": "#C24E1C",
+     "parts": [
+      [
+       "primary_yellow",
+       "#F4D21F",
+       {
+        "fr": "2 petits pois",
+        "en": "2 peas"
+       }
+      ],
+      [
+       "primary_red",
+       "#D7262B",
+       {
+        "fr": "2 lentilles",
+        "en": "2 lentils"
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "image": "07-22e9565a.jpg",
+   "title": {
+    "fr": "Le masque blanc",
+    "en": "The white mask"
+   },
+   "text": {
+    "fr": "Si le crayon a disparu sous la peinture, reposez le modèle au même endroit et retracez seulement ces détails.",
+    "en": "If the paint has hidden the pencil, put the model back in place and trace only these details again."
+   },
+   "brush": "round",
+   "mixes": [
+    {
+     "name": {
+      "fr": "blanc",
+      "en": "white"
+     },
+     "hex": "#FFFDF6",
+     "parts": [
+      [
+       "titanium_white",
+       "#FAFAF7",
+       {
+        "fr": "2 petits pois",
+        "en": "2 peas"
+       }
+      ],
+      [
+       "primary_yellow",
+       "#F4D21F",
+       {
+        "fr": "une pointe de cure-dent",
+        "en": "the tip of a toothpick"
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "image": "08-1a007199.jpg",
+   "title": {
+    "fr": "Le foulard",
+    "en": "The scarf"
+   },
+   "text": {
+    "fr": "Peignez le bord du haut, un peu creusé, puis descendez vers la pointe.",
+    "en": "Paint the top edge, slightly dipped, then work down to the point."
+   },
+   "brush": "flat",
+   "mixes": [
+    {
+     "name": {
+      "fr": "vert profond",
+      "en": "deep green"
+     },
+     "hex": "#1C5B38",
+     "parts": [
+      [
+       "primary_yellow",
+       "#F4D21F",
+       {
+        "fr": "2 petits pois",
+        "en": "2 peas"
+       }
+      ],
+      [
+       "primary_blue",
+       "#1E5BA8",
+       {
+        "fr": "2 lentilles",
+        "en": "2 lentils"
+       }
+      ],
+      [
+       "titanium_white",
+       "#FAFAF7",
+       {
+        "fr": "2 lentilles",
+        "en": "2 lentils"
+       }
+      ],
+      [
+       "primary_red",
+       "#D7262B",
+       {
+        "fr": "une pointe de cure-dent",
+        "en": "the tip of a toothpick"
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "image": "09-28a9333e.jpg",
+   "title": {
+    "fr": "Les yeux et la truffe",
+    "en": "The eyes and the nose"
+   },
+   "text": {
+    "fr": "Peignez la truffe en noir doux : un arrondi, plus étroit en bas, puis un trait dessous.",
+    "en": "Paint the nose soft black: a rounded shape, narrower at the bottom, then a line below it."
+   },
+   "brush": "detail",
+   "mixes": [
+    {
+     "name": {
+      "fr": "noir doux",
+      "en": "soft black"
+     },
+     "hex": "#2A2A35",
+     "parts": [
+      [
+       "primary_blue",
+       "#1E5BA8",
+       {
+        "fr": "3 petits pois",
+        "en": "3 peas"
+       }
+      ],
+      [
+       "black",
+       "#1B1B1B",
+       {
+        "fr": "2 petits pois",
+        "en": "2 peas"
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "image": "10-ba72573b.jpg",
+   "title": {
+    "fr": "Les pois du foulard",
+    "en": "The dots on the scarf"
+   },
+   "text": {
+    "fr": "Trempez le bout du manche du pinceau dans le crème et posez un point à la fois.",
+    "en": "Dip the tip of the brush handle in cream and place one dot at a time."
+   },
+   "brush": "detail",
+   "mixes": [
+    {
+     "name": {
+      "fr": "crème",
+      "en": "cream"
+     },
+     "hex": "#FBE6CB",
+     "parts": [
+      [
+       "titanium_white",
+       "#FAFAF7",
+       {
+        "fr": "une noisette",
+        "en": "a hazelnut"
+       }
+      ],
+      [
+       "primary_yellow",
+       "#F4D21F",
+       {
+        "fr": "une pointe de cure-dent",
+        "en": "the tip of a toothpick"
+       }
+      ],
+      [
+       "primary_red",
+       "#D7262B",
+       {
+        "fr": "une pointe de cure-dent",
+        "en": "the tip of a toothpick"
+       }
+      ]
+     ]
+    }
+   ]
+  }
+ ]
+}
