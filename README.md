@@ -250,7 +250,7 @@ add them by hand in `demo.json` when it has none.
 domain, Met 45434), on a landscape 20 × 15 cm canvas. It has its own section, “Little classics”,
 in the gallery only. The print itself is not in the bank: the painting model gave no usable steps for it.
 
-**Landing page collections**: `python -m scripts.mini_courses`, then `python -m scripts.make_collections`, write the 24
+**Landing page collections**: `python -m scripts.mini_courses`, then `python -m scripts.make_collections`, write the 32
 pictures of `frontend/static/collections/`. A collection is marked “Coming soon” until its tutorials are in the gallery.
 
 **Publishing the drawn tutorials**: `python -m scripts.publish_drawn` shows what would be sent, `--write` sends it to the real

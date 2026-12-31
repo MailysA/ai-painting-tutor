@@ -26,7 +26,7 @@ def main() -> None:
             paintings.append((t["collection"], t["slug"], fr, en, img.convert("RGB")))
     shutil.rmtree(OUT, ignore_errors=True)
     OUT.mkdir(parents=True)
-    cards: dict[str, list[dict]] = {"dolce_vita": [], "countryside": [], "tropical": [], "animals": []}
+    cards: dict[str, list[dict]] = {"dolce_vita": [], "countryside": [], "tropical": [], "animals": [], "restroom": []}
     for collection, slug, fr, en, img in paintings:
         name = f"{collection}-{slug}.jpg"
         img.resize((600, 800), Image.Resampling.LANCZOS).save(OUT / name, quality=86, optimize=True, progressive=True)

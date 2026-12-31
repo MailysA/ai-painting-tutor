@@ -54,10 +54,10 @@ def test_the_published_tutorial_is_complete():
 @pytest.mark.parametrize("lang", ["fr", "en"])
 def test_every_collection_has_its_pictures_and_texts(lang):
     sets = landing.collections()
-    assert list(sets) == ["dolce_vita", "countryside", "tropical", "animals"]
+    assert list(sets) == ["dolce_vita", "countryside", "tropical", "animals", "restroom"]
     assert all((landing.COLLECTIONS.parent / f).is_file() and alt[lang] for f, alt in landing.HERO)
     for name, cards in sets.items():
-        assert len(cards) == 6 and all((landing.COLLECTIONS / c["image"]).is_file() for c in cards)
+        assert len(cards) == (8 if name == "restroom" else 6) and all((landing.COLLECTIONS / c["image"]).is_file() for c in cards)
         page = landing.collection_html(name, cards, False, lambda k, **kw: t(k, lang, **kw), lang)
         assert t("coming", lang) in page and cards[0]["title"][lang] in page
         assert t("coming", lang) not in landing.collection_html(name, cards, True, lambda k, **kw: t(k, lang, **kw), lang)

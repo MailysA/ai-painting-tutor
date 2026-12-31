@@ -416,7 +416,7 @@ def picture_grid(items: list[dict], key: str, card: Callable[[dict], None], per_
                 card(item)
 
 
-COLLECTIONS = ("masters", "dolce_vita", "countryside", "tropical", "animals", "classics")  # in the order of the page
+COLLECTIONS = ("masters", "dolce_vita", "countryside", "tropical", "animals", "restroom", "classics")  # in the order of the page
 
 
 def gallery_sections(tutorials: list[dict], card: Callable[[dict], None]) -> None:

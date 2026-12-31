@@ -125,6 +125,10 @@ def make(tuto: dict) -> Course:
     chalk = lines(tuto["model"], "#ffffff" if dark else "#333333", "#000000" if dark else "#ffffff", 2.5)
     traced = f'<g style="mix-blend-mode:{"screen" if dark else "multiply"}">{framed(chalk)}</g>'
 
+    def still_to_paint(step: dict) -> str:
+        """Drawn first on the white canvas: the shapes of the next steps stay white, with their pencil line."""
+        return framed(lines(step["left"], "#6b6b6b", "#ffffff", 2)) if step.get("left") else ""
+
     drawings, names, layers, steps = [], [], "", []
     for n, s in enumerate(tuto["steps"], 1):
         shown = []
@@ -132,7 +136,7 @@ def make(tuto: dict) -> Course:
             if not s["sketch"]:
                 layers += framed(added)
             name = f"stages/step_{n:02d}_{k}.png"
-            drawings.append(layers + (traced if s["sketch"] else ""))
+            drawings.append((layers or white) + (traced if s["sketch"] else still_to_paint(s)))
             names.append(name)
             shown.append(SubStep(image=name, text=say(text)))
         steps.append(CourseStep(
@@ -185,10 +189,11 @@ def tutorials() -> list[dict]:
     import animaux_tutoriels
     import campagne_tutoriels
     import dolce_vita_tutoriels
+    import petit_coin_tutoriels
     import tropical_tutoriels
     import vague_tutoriel
 
-    return dolce_vita_tutoriels.TUTORIELS + campagne_tutoriels.TUTORIELS + tropical_tutoriels.TUTORIELS + animaux_tutoriels.TUTORIELS + vague_tutoriel.TUTORIELS
+    return dolce_vita_tutoriels.TUTORIELS + campagne_tutoriels.TUTORIELS + tropical_tutoriels.TUTORIELS + animaux_tutoriels.TUTORIELS + petit_coin_tutoriels.TUTORIELS + vague_tutoriel.TUTORIELS
 
 
 def main() -> None:

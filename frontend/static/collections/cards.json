@@ -198,5 +198,71 @@
     "en": "The cocker spaniel"
    }
   }
+ ],
+ "restroom": [
+  {
+   "id": "aef6a6a85ace512886b1d4dc58919366",
+   "image": "restroom-lion.jpg",
+   "title": {
+    "fr": "Le lion",
+    "en": "The lion"
+   }
+  },
+  {
+   "id": "fec046090aca5cdaab41dbba87758c0f",
+   "image": "restroom-panda.jpg",
+   "title": {
+    "fr": "Le panda",
+    "en": "The panda"
+   }
+  },
+  {
+   "id": "a5341ec0bd8857489d5bad65d31084f8",
+   "image": "restroom-vache.jpg",
+   "title": {
+    "fr": "La vache",
+    "en": "The cow"
+   }
+  },
+  {
+   "id": "0b81b735db025c25be51d54dca4f6fcc",
+   "image": "restroom-girafe.jpg",
+   "title": {
+    "fr": "La girafe",
+    "en": "The giraffe"
+   }
+  },
+  {
+   "id": "8db98842880553ebbca086884928bf88",
+   "image": "restroom-singe.jpg",
+   "title": {
+    "fr": "Le singe",
+    "en": "The monkey"
+   }
+  },
+  {
+   "id": "485c33bd11645f1a9079285e7f41a21e",
+   "image": "restroom-renard.jpg",
+   "title": {
+    "fr": "Le renard",
+    "en": "The fox"
+   }
+  },
+  {
+   "id": "32dd855a7aab525b84eb2313c671cd7e",
+   "image": "restroom-dalmatien.jpg",
+   "title": {
+    "fr": "Le dalmatien",
+    "en": "The Dalmatian"
+   }
+  },
+  {
+   "id": "fbbe65c7e91d5c05b2bb8a449587021b",
+   "image": "restroom-grenouille.jpg",
+   "title": {
+    "fr": "La grenouille",
+    "en": "The frog"
+   }
+  }
  ]
 }
