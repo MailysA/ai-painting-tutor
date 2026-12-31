@@ -66,6 +66,10 @@ st.html(
     box-shadow: 0 1px 0 #E9DFCC, 0 16px 34px -24px rgba(16,25,79,.45); }
   .pill { display: inline-block; padding: 4px 13px; border-radius: 999px; background: #F6E3B4; color: #17193A; font-size: .9rem;
     font-weight: 600; margin-right: 6px; }
+  .needs { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)); gap: 1.1rem 2rem; }
+  .needs > :first-child { grid-column: 1 / -1; }
+  .needs b { display: block; margin-bottom: .35rem; }
+  .needs .pill { margin-bottom: 6px; }
   .pill.olive { background: #2236B0; color: #FFFFFF; }
 
   /* A dab of thick paint: irregular outline, light catching the top, a drip running out of it. */
@@ -481,7 +485,10 @@ def tutorial_card(c: dict, visitor: bool = False) -> None:
     label = t("tutorial_locked" if locked else "tutorial_resume" if resumed else "tutorial_open")
     if st.button(label, key=f"choose_{c['id']}", type="secondary" if locked else "primary", width="stretch",
                  disabled=locked, icon=f":material/{'lock' if locked else 'brush' if resumed else 'visibility'}:"):
-        look_at(c) if resumed else peek(c, visitor)
+        if resumed:
+            look_at(c)
+        else:
+            peek(c, visitor)
 
 
 @st.cache_data(show_spinner=False, ttl=600, max_entries=80)
@@ -1271,8 +1278,29 @@ def stop_dialog(c: dict) -> None:
     ask()
 
 
+def needed_html(c: dict) -> str:
+    """What this painting really uses: the tubes of its mixes, the canvas, the brushes and the small tools of its steps."""
+    m, steps = c["materials"], c["steps"]
+    used = {k for s in steps for k in s["color_keys"]}
+    tubes = {p["pigment_id"]: p for k, mix in c["palette_mixes"].items() if k in used for p in mix["components"]}
+    order = {id_: i for i, id_ in enumerate(m["pigment_ids"])}
+    paints = "".join(swatch(p["display_hex"], p["name"]) for id_, p in sorted(tubes.items(), key=lambda x: order.get(x[0], len(order))))
+    painted = [s for s in steps if s.get("stage_position") != -1]  # the drawing is made with a pencil
+    tools = [t("pencil"), *([t("need_transfer")] if c.get("tracing") else []), *(t("tool_" + x) for x in dict.fromkeys(x for s in steps for x in s.get("tools") or [])),
+             t("need_palette"), t("need_water")]
+
+    def pills(names) -> str:
+        return "".join(f'<span class="pill">{html.escape(x)}</span>' for x in names)
+
+    rows = ((t("need_paints"), paints), (t("need_canvas"), pills([f"{m['canvas_width_cm']:g} × {m['canvas_height_cm']:g} cm"])),
+            (t("need_brushes"), pills(dict.fromkeys(brush_name(s["brush_id"], s["brush_name"], ss.lang) for s in painted))), (t("need_tools"), pills(tools)))
+    return '<div class="card needs">' + "".join(f"<div><b>{html.escape(label)}</b><div>{items}</div></div>" for label, items in rows if items) + "</div>"
+
+
 def steps_overview(c: dict, done: set[int]) -> None:
-    """Every step at a glance: the pictures in order, each with its title."""
+    """What to gather, then every step at a glance: the pictures in order, each with its title."""
+    st.header(t("needs"))
+    st.html(needed_html(c))
     st.header(t("all_steps"))
     st.markdown(t("all_steps_lead"))
     upright = c["materials"]["canvas_height_cm"] > 1.2 * c["materials"]["canvas_width_cm"]

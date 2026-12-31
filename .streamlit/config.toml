@@ -36,3 +36,6 @@ toolbarMode = "minimal"           # no developer buttons over the paint
 
 [browser]
 gatherUsageStats = false
+
+[runner]
+magicEnabled = false            # a bare expression never writes its result, such as None, on the page

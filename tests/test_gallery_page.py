@@ -1,5 +1,6 @@
 """The page a signed-in learner opens first, with the API replaced by a few fixed answers."""
 
+import ast
 import io
 import json
 from pathlib import Path
@@ -174,3 +175,49 @@ def test_signing_in_from_a_painting_opens_it_when_the_public_page_is_previewed(m
     st.cache_data.clear()
     assert not page.exception
     assert page.session_state["page"] == "course" and page.session_state["course_id"] == "g1"
+
+
+def test_opening_a_painting_writes_nothing_else_on_the_page(asked):
+    page = AppTest.from_file("../frontend/app.py", default_timeout=30)
+    page.session_state["account"] = ACCOUNT
+    page.run()
+    page.button(key="choose_g1").click().run()
+    assert not page.exception and not [x for x in (*page.markdown, *page.code, *page.text) if "None" in x.value]
+    bare = [n.lineno for n in ast.walk(ast.parse(Path("frontend/app.py").read_text("utf-8"))) if isinstance(n, ast.Expr) and not isinstance(n.value, (ast.Call, ast.Constant))]
+    assert bare == []  # Streamlit would write their value
+
+
+def test_the_overview_lists_only_what_the_painting_uses(monkeypatch):
+    """One tube, one brush: the pencil drawing asks for no brush and the unused mix for no tube."""
+    buf = io.BytesIO()
+    Image.new("RGB", (40, 30), "olive").save(buf, format="JPEG")
+
+    def mix(*ids):
+        return {"components": [{"pigment_id": i, "name": f"<{i}>", "parts": 1, "display_hex": "#112233"} for i in ids]}
+
+    def step(n, **more):
+        return {"number": n, "title": f"Step {n}", "stage_image": None, "stage_position": n, "brush_id": "flat", "brush_name": "Flat brush", "tools": [], "color_keys": [], **more}
+
+    course = {"id": "g1", "status": "done", "owner": None, "artwork_id": "x", "published": CARD, "generated_by": {}, "tracing": "t.png", "palette_mixes": {"a": mix("black"), "b": mix("primary_red")},
+              "materials": {"language": "en", "canvas_width_cm": 15.0, "canvas_height_cm": 20.0, "pigment_ids": ["primary_red", "black"]},
+              "analysis": {**dict.fromkeys(("composition", "background", "middle_ground", "foreground", "lighting", "shadows", "color_relationships"), ""), "painting_order": [], "techniques": [], "dominant_colors": []},
+              "steps": [step(1, stage_position=-1, brush_id="detail", brush_name="Detail brush"), step(2, tools=["sponge"], color_keys=["a"])]}
+    answers = {"/health": {"app_mode": "public", "llm_provider": "mock"}, "/courses": [], "/catalogue": [CARD], "/plans": [], "/courses/g1": course, "/feedback": [], "/reviews": [], "/favourites": [],
+               "/courses/g1/progress": {"completed_steps": [], "current_step": 1, "started": False}}
+
+    def answer(method, url, **kw):
+        path, request = httpx.URL(url).path, httpx.Request(method, url)
+        return httpx.Response(200, content=buf.getvalue(), request=request) if path.endswith(("/image", "/original")) else httpx.Response(200, json=answers[path], request=request)
+
+    monkeypatch.setattr(httpx, "request", answer)
+    monkeypatch.setattr(httpx, "get", lambda url, **kw: answer("GET", url, **kw))
+    monkeypatch.setattr(st, "user", SimpleNamespace(is_logged_in=True))
+    st.cache_data.clear()
+    page = AppTest.from_file("../frontend/app.py", default_timeout=30)
+    for key, value in {"account": ACCOUNT, "page": "course", "course_id": "g1", "artwork": {"id": "x"}, "lang": "en"}.items():
+        page.session_state[key] = value
+    page.run()
+    st.cache_data.clear()
+    needs = next(h.proto.body for h in page.get("html") if 'class="card needs"' in h.proto.body)
+    assert all(x in needs for x in ("15 × 20 cm", "&lt;black&gt;", "Flat brush", "Sponge", "Pencil", "transfer paper"))
+    assert "primary_red" not in needs and "Detail brush" not in needs
