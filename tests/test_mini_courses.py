@@ -1,5 +1,7 @@
 """The drawn tutorials: complete in both languages, separate from the real gallery, with a model at the right size."""
 
+from pathlib import Path
+
 import pytest
 from PIL import Image
 
@@ -9,11 +11,18 @@ from backend.services import gallery, knowledge, pdf_export, storage
 from scripts import mini_courses
 
 TUTORIELS = mini_courses.tutorials()
+import commun  # noqa: E402  (tutorials() makes the folder of the drawings importable)
+
+
+def blank(page: Path, width: int, height: int) -> None:
+    """In place of Chrome, which GitHub's machine does not have: an empty picture of the same size."""
+    Image.new("RGB", (2 * width, 2 * height), "white").save(page.with_suffix(".png"))
 
 
 @pytest.fixture(params=TUTORIELS, ids=[t["slug"] for t in TUTORIELS])
 def course(request, monkeypatch) -> Course:
     monkeypatch.setattr(mini_courses, "photograph", lambda drawings, size: [Image.new("RGB", (120, 160), "white") for _ in drawings])
+    monkeypatch.setattr(commun, "photograph", blank)
     made = mini_courses.make(request.param)
     storage.save_course(made)
     return made
@@ -46,7 +55,7 @@ def test_the_model_is_printed_at_the_size_of_the_canvas(course, monkeypatch):
     assert sizes == [(course.materials.canvas_width_cm * 10, course.materials.canvas_height_cm * 10)]
 
 
-def test_the_wave_is_a_landscape_canvas_that_names_hokusai(course):
+def test_little_classics_are_landscape_canvases_that_name_hokusai_only_when_due(course):
     if course.collection != "classics":
         assert (course.materials.canvas_width_cm, course.materials.canvas_height_cm) == (15, 20) and not course.published.artist
         return
@@ -54,8 +63,9 @@ def test_the_wave_is_a_landscape_canvas_that_names_hokusai(course):
     assert gallery.painting_key(course) == course.id
     with Image.open(storage.artwork_dir(course.artwork_id) / "original.png") as img:
         assert img.size == (3200, 2400)
+    original = course.published.title == "Le bouquet de coquelicots"  # our own composition: it must not claim to be a Hokusai
     for lang in ("fr", "en"):
-        assert "Hokusai" in gallery.in_language(course, lang).reconstruction_disclaimer
+        assert ("Hokusai" in gallery.in_language(course, lang).reconstruction_disclaimer) != original
 
 
 def test_pieces_painted_as_one_have_a_single_outline():
@@ -69,3 +79,9 @@ def test_pieces_painted_as_one_have_a_single_outline():
 def test_the_trial_folder_is_not_the_real_one():
     assert mini_courses.OUT == PROJECT_ROOT / "data" / "apercu"
     assert mini_courses.SEPARATE["DATABASE_URL"] == mini_courses.SEPARATE["SUPABASE_URL"] == ""
+
+
+@pytest.mark.skipif(not Path(commun.CHROME).exists(), reason="needs Google Chrome")
+def test_the_print_is_photographed_at_four_times_its_size():
+    picture = mini_courses.large('<rect width="800" height="600" fill="#BF4630"/>', (800, 600))
+    assert picture.size == (3200, 2400) and picture.getpixel((1600, 1200)) != (255, 255, 255)

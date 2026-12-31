@@ -249,6 +249,8 @@ add them by hand in `demo.json` when it has none.
 **The Great Wave** (`designs/mini-tableaux/vague.py`, `vague_tutoriel.py`): a simplified drawing after Hokusai's print (public
 domain, Met 45434), on a landscape 20 × 15 cm canvas. It has its own section, “Little classics”,
 in the gallery only. The print itself is not in the bank: the painting model gave no usable steps for it.
+Three more follow it (`estampes.py`, `estampes_tutoriels.py`): a bird and a cherry tree, and cranes, both freely drawn after
+Hokusai, and a bunch of poppies, which is an original composition and does not carry the painter's name.
 
 **Landing page collections**: `python -m scripts.mini_courses`, then `python -m scripts.make_collections`, write the 32
 pictures of `frontend/static/collections/`. A collection is marked “Coming soon” until its tutorials are in the gallery.

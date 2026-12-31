@@ -19,7 +19,7 @@ OUT = PROJECT_ROOT / "frontend" / "static" / "collections"
 def main() -> None:
     paintings = []  # (collection, slug, French and English titles, picture)
     for t in mini_courses.tutorials():
-        if t["collection"] == "classics":  # a single painting so far: in the gallery only
+        if t["collection"] == "classics":  # in the gallery only
             continue
         fr, en = t["title"].split(" ¦ ")
         with Image.open(mini_courses.OUT / "artworks" / mini_courses.course_ids(t)[1] / "original.png") as img:

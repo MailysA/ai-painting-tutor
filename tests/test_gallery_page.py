@@ -219,5 +219,5 @@ def test_the_overview_lists_only_what_the_painting_uses(monkeypatch):
     page.run()
     st.cache_data.clear()
     needs = next(h.proto.body for h in page.get("html") if 'class="card needs"' in h.proto.body)
-    assert all(x in needs for x in ("15 × 20 cm", "&lt;black&gt;", "Flat brush", "Sponge", "Pencil", "transfer paper"))
+    assert all(x in needs for x in ("15 × 20 cm", "&lt;black&gt;", "Flat brush", "Sponge", "Pencil", "model to trace"))
     assert "primary_red" not in needs and "Detail brush" not in needs

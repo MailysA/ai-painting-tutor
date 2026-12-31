@@ -189,11 +189,12 @@ def tutorials() -> list[dict]:
     import animaux_tutoriels
     import campagne_tutoriels
     import dolce_vita_tutoriels
+    import estampes_tutoriels
     import petit_coin_tutoriels
     import tropical_tutoriels
     import vague_tutoriel
 
-    return dolce_vita_tutoriels.TUTORIELS + campagne_tutoriels.TUTORIELS + tropical_tutoriels.TUTORIELS + animaux_tutoriels.TUTORIELS + petit_coin_tutoriels.TUTORIELS + vague_tutoriel.TUTORIELS
+    return dolce_vita_tutoriels.TUTORIELS + campagne_tutoriels.TUTORIELS + tropical_tutoriels.TUTORIELS + animaux_tutoriels.TUTORIELS + petit_coin_tutoriels.TUTORIELS + vague_tutoriel.TUTORIELS + estampes_tutoriels.TUTORIELS
 
 
 def main() -> None:
