@@ -1,11 +1,12 @@
-# Mettre l'app en ligne (test privé)
+# Mettre l'app en ligne
 
 Le site tourne sur Google Cloud Run, en Belgique. Il s'éteint quand personne ne l'utilise. Les données et les images
 sont dans Supabase. Les tutoriels se créent et se publient **depuis le Mac**, jamais depuis le site.
 
 ## Avant de commencer
 
-1. **Testeurs** : dans `.env`, écrire leurs adresses Google, séparées par des virgules : `ALLOWED_EMAILS=a@gmail.com,b@gmail.com`.
+1. **Qui peut entrer** : dans `.env`, `ALLOWED_EMAILS=*` ouvre le site à tous (depuis le 01/01/2027). Pour un test privé, écrire à la place
+   les adresses Google, séparées par des virgules : `ALLOWED_EMAILS=a@gmail.com,b@gmail.com`.
    Les adresses de `ADMIN_EMAILS` sont invitées d'office, mais comme simples utilisateurs du site.
 2. **Paiement Google Cloud** : le projet doit avoir un [compte de facturation](https://console.cloud.google.com/billing).
    Google demande une carte, même si l'usage reste gratuit.
@@ -27,13 +28,13 @@ crée une identité qui ne peut lire que ces secrets, puis construit et lance le
 **Une seule fois, pour la connexion Google** : ouvrir les [clients OAuth](https://console.cloud.google.com/auth/clients), choisir
 celui de l'app et ajouter dans « URI de redirection autorisés » l'adresse affichée par le script, qui finit par
 `/oauth2callback`. Garder celle de `localhost`. Si l'[audience](https://console.cloud.google.com/auth/audience) est en mode « Test »,
-y ajouter aussi les testeurs.
+seules les adresses ajoutées là peuvent se connecter : pour un site ouvert à tous, cliquer sur « Publier l'application ».
 
 ## Ensuite
 
 | Je veux… | Je fais… |
 |---|---|
-| Ajouter ou retirer un testeur | Modifier `ALLOWED_EMAILS`, puis relancer la commande avec `--go` |
+| Refermer le site, ou changer les testeurs | Modifier `ALLOWED_EMAILS`, puis relancer la commande avec `--go` |
 | Publier un tutoriel | Le publier depuis le Mac (`APP_MODE=public`) : il apparaît sur le site |
 | Mettre à jour le code | Relancer la commande avec `--go` |
 | Sauvegarder | `.venv/bin/python -m scripts.backup`, une fois par semaine |
@@ -41,7 +42,10 @@ y ajouter aussi les testeurs.
 
 ## Sécurité
 
-- Seules les adresses invitées entrent. L'app le vérifie elle-même, à chaque action.
+- Chacun entre avec son compte Google et ne voit que ses propres données. L'app le vérifie à chaque action.
+- Il faut être connecté pour envoyer un fichier. Les photos sont limitées : 10 par tableau, 60 par compte, 300 par jour pour tout le site.
+- Une même adresse Internet ne peut pas ouvrir plus de 15 onglets, et aucun autre site ne peut afficher celui-ci dans une page (`frontend/server.py`).
+- Les erreurs techniques ne sont pas montrées aux visiteurs : elles sont dans les journaux de Cloud Run.
 - Il n'y a aucun administrateur en ligne : personne ne peut créer, publier ou envoyer une image depuis le site.
 - L'API n'est pas joignable d'Internet, et sa clé change à chaque démarrage.
 - Les clés OpenAI et Modal ne sont pas envoyées au serveur.
@@ -50,5 +54,6 @@ y ajouter aussi les testeurs.
 ## Coût
 
 Cloud Run offre [180 000 secondes de processeur par mois](https://cloud.google.com/run/pricing), soit environ 50 heures avec au moins un
-onglet ouvert. Au-delà, l'usage est facturé. Une seule machine tourne à la fois. Le stockage de l'image du site peut coûter quelques centimes.
+onglet ouvert. Au-delà, l'usage est facturé. Une seule machine tourne à la fois (environ 80 visiteurs en même temps) : même occupée jour et nuit, elle ne peut pas coûter plus
+que le prix d'une machine pendant un mois. Le stockage de l'image du site peut coûter quelques centimes.
 Supabase gratuit se met en pause après une semaine sans activité : le relancer depuis son tableau de bord.

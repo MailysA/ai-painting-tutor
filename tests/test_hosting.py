@@ -52,6 +52,18 @@ def test_the_site_gets_no_administrator_and_no_paid_key():
     assert not any(secret in command for secret in ("private", "pw@", "sb_secret_x"))
 
 
+def test_open_to_everyone_is_the_star_alone():
+    everyone = ENV | {"ALLOWED_EMAILS": " * "}
+    assert cloud_run.guests(everyone) == ["*"] and cloud_run.problems(everyone, AUTH) == []
+    assert "|ALLOWED_EMAILS=*|ADMIN_EMAILS=|" in " ".join(cloud_run.deploy_command(everyone, "runner"))
+
+
+def test_the_site_can_have_its_own_domain():
+    assert cloud_run.site_url("12", {}) == "https://painting-tutor-12.europe-west1.run.app"
+    assert cloud_run.site_url("12", {"SITE_URL": "https://www.example.org/"}) == "https://www.example.org"
+    assert cloud_run.problems(ENV | {"SITE_URL": "www.example.org"}, AUTH) and not cloud_run.problems(ENV | {"SITE_URL": "https://www.example.org"}, AUTH)
+
+
 def test_what_stops_a_deployment():
     direct = ENV | {"DATABASE_URL": "postgresql://postgres:pw@db.abc.supabase.co:5432/postgres"}
     assert any("pooler" in p for p in cloud_run.problems(direct, AUTH))

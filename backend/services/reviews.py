@@ -39,6 +39,8 @@ class TooManyPhotosError(Exception):
 
 
 MOST_PHOTOS = 10  # sent for one painting, replaced ones included
+MOST_PHOTOS_ACCOUNT = 60  # for all the paintings of an account
+MOST_PHOTOS_DAY = 300  # for everybody: the storage is limited, whatever the number of accounts somebody opens
 
 
 class NewReview(BaseModel):
@@ -119,6 +121,12 @@ def add_photo(data: bytes, course: Course, account: Account | None) -> Review:
             raise NoReviewError
         if before.photos_sent >= MOST_PHOTOS:
             raise TooManyPhotosError
+        if account:
+            day = f"photos-{datetime.now(timezone.utc).date().isoformat()}"
+            today = (store().get("usage", day) or {"photos": 0})["photos"]
+            if today >= MOST_PHOTOS_DAY or sum(r.get("photos_sent", 0) for _, r in store().all("reviews", owner=account.id)) >= MOST_PHOTOS_ACCOUNT:
+                raise TooManyPhotosError
+            store().put("usage", day, {"photos": today + 1})
         _save(before.model_copy(update={"photos_sent": before.photos_sent + 1}))
     name = photos.save(before.owner, data)
     with store().lock():

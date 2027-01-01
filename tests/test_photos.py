@@ -124,6 +124,15 @@ def test_the_number_and_the_weight_of_photos_are_limited(gallery_course, leo, mo
     assert review(course, h) == 200 and send(course, h, photo()) == 429  # a new review does not reset the count
 
 
+def test_photos_are_also_limited_per_account_and_per_day(gallery_course, leo, monkeypatch):  # noqa: F811
+    course, (_, h) = gallery_course["course"], leo
+    monkeypatch.setattr(reviews, "MOST_PHOTOS_DAY", 1)
+    assert [send(course, h, photo()) for _ in range(2)] == [200, 429]
+    monkeypatch.setattr(reviews, "MOST_PHOTOS_DAY", 100)
+    monkeypatch.setattr(reviews, "MOST_PHOTOS_ACCOUNT", 2)
+    assert [send(course, h, photo()) for _ in range(2)] == [200, 429]
+
+
 def test_the_photo_goes_to_the_private_bucket_and_leaves_it(gallery_course, leo, cloud):  # noqa: F811
     course, (account, h) = gallery_course["course"], leo
     assert send(course, h, photo()) == 200

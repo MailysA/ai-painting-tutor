@@ -29,9 +29,11 @@ backgroundColor = "#FCF8F0"         # same as the page: the history stays quiet
 
 [server]
 enableStaticServing = true
+maxMessageSize = 25               # MB: what a visitor can send in one message (200 by default)
 maxUploadSize = 12                # MB: only the photo of a finished painting is ever sent
 
 [client]
+showErrorDetails = "none"         # visitors never see the inside of the program; errors are in the logs
 toolbarMode = "minimal"           # no developer buttons over the paint
 
 [browser]

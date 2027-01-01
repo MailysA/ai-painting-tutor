@@ -18,7 +18,7 @@ until python -c 'import httpx; httpx.get("http://127.0.0.1:8000/health", timeout
   kill -0 "$api" 2>/dev/null || { echo "The API did not start." >&2; exit 1; }
   sleep 0.3
 done
-streamlit run frontend/app.py --server.address 0.0.0.0 --server.port "${PORT:-8080}" --server.headless true &
+streamlit run frontend/server.py --server.address 0.0.0.0 --server.port "${PORT:-8080}" --server.headless true &
 
 # If either one stops, stop everything: the host then starts a new container.
 trap 'kill $(jobs -p) 2>/dev/null' TERM INT EXIT

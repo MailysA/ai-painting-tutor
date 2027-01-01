@@ -287,7 +287,7 @@ def fetch_bytes(path: str) -> bytes:
     return _fetch_bytes(path, ss.account["id"] if ss.account else None)
 
 
-@st.cache_data(show_spinner=False, max_entries=300)
+@st.cache_data(show_spinner=False, max_entries=120)
 def _fetch_bytes(path: str, account_id: str | None) -> bytes:
     """Cached for everyone: the account must be part of the key, or a private picture could be served to somebody else."""
     r = httpx.get(f"{API_URL}{path}", timeout=60, headers=account_headers())
@@ -615,8 +615,14 @@ def page_footer() -> None:
 ss.lang = ss.get("lang_switch") or ss.lang
 language_switch()
 
+@st.cache_data(show_spinner=False, ttl=60)
+def visitor_catalogue(lang: str) -> list[dict]:
+    """The same for every visitor who has not signed in."""
+    return api("GET", "/catalogue", params={"lang": lang}) or []
+
+
 if (app_mode() == "public" and not signed_in()) or (app_mode() == "local" and "vitrine" in st.query_params):
-    catalogue = api("GET", "/catalogue", params={"lang": ss.lang}) or []
+    catalogue = visitor_catalogue(ss.lang)
     landing.render(t, plans(), drips, swatch, lambda pid: pigment_name(pid, next(p["name"] for p in pigments() if p["id"] == pid), ss.lang),
                    lambda bid: t("pencil") if bid == "pencil" else brush_name(bid, next(b["name"] for b in brushes() if b["id"] == bid), ss.lang), ss.lang, sign_in,
                    Counter(c.get("collection", "masters") for c in catalogue), lambda: landing_masters(catalogue),

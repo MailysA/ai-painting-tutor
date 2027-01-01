@@ -11,6 +11,7 @@ from __future__ import annotations
 import base64
 import io
 import re
+import time
 from collections.abc import Callable
 from functools import lru_cache
 from pathlib import Path
@@ -95,7 +96,24 @@ def is_locked(course: Course, account: Account | None) -> bool:
     return account is None or not knowledge.plan(account.plan).full_gallery
 
 
+_kept: dict[str, tuple[float, list[Course]]] = {}
+KEEP_S = 60
+
+
 def published() -> list[Course]:
+    """Online, where nobody can publish, the list is read from the database once a minute and not at every click: a
+    crowd would use up the traffic allowed by Supabase. Callers never change these tutorials, they make copies."""
+    s = get_settings()
+    if not (s.database_url and s.app_mode == "public" and not s.admin_emails.strip()):
+        return _published()
+    when, found = _kept.get(s.database_url, (0.0, []))
+    if not when or time.monotonic() - when > KEEP_S:
+        found = _published()
+        _kept[s.database_url] = (time.monotonic(), found)
+    return found
+
+
+def _published() -> list[Course]:
     found = [c for c in storage.list_courses(published=True) if c.published and c.status == CourseStatus.done]
     return sorted(found, key=lambda c: c.published.at, reverse=True)
 

@@ -10,6 +10,7 @@ from __future__ import annotations
 import logging
 import smtplib
 import ssl
+from datetime import date
 from email.message import EmailMessage
 
 from backend.config import get_settings
@@ -17,6 +18,10 @@ from backend.schemas.account import Account
 from backend.services.texts import tr
 
 log = logging.getLogger(__name__)
+
+
+MOST_A_DAY = 50  # the messages themselves are all saved: the mailbox is only protected from a flood
+_sent: dict[date, int] = {}
 
 
 def _one_line(text: str) -> str:
@@ -29,6 +34,12 @@ def tell(subject: str, lines: list[str], author: Account | None) -> bool:
     s = get_settings()
     if not (s.smtp_user and s.smtp_password):
         return False
+    today = date.today()
+    if _sent.get(today, 0) >= MOST_A_DAY:
+        return False
+    count = _sent.get(today, 0) + 1
+    _sent.clear()
+    _sent[today] = count
     mail = EmailMessage()
     mail["Subject"] = _one_line(subject)[:150]
     mail["From"] = s.smtp_user

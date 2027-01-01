@@ -9,7 +9,7 @@ services:
       - "127.0.0.1:8000:8000"  # never public: the frontend tells the API whose data to show
   frontend:
     build: .
-    command: streamlit run frontend/app.py --server.address 0.0.0.0 --server.port 8501
+    command: streamlit run frontend/server.py --server.address 0.0.0.0 --server.port 8501
     environment:
       API_URL: http://backend:8000
       API_ACCESS_TOKEN: ${API_ACCESS_TOKEN:?Set API_ACCESS_TOKEN in .env}

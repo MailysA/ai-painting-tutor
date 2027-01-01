@@ -24,7 +24,10 @@ APIS = ["run", "cloudbuild", "artifactregistry", "secretmanager"]
 DATABASE, STORAGE, LOGIN, MAIL = "painting-database", "painting-storage", "painting-login", "painting-mail"
 
 
-def site_url(project_number: str) -> str:
+def site_url(project_number: str, env: dict) -> str:
+    """SITE_URL: the domain name of the site, once it is linked to Cloud Run. Signing in only works on this address."""
+    if own := (env.get("SITE_URL") or "").strip().rstrip("/"):
+        return own
     return f"https://{SERVICE}-{project_number}.{REGION}.run.app"
 
 
@@ -32,6 +35,8 @@ def problems(env: dict, auth: dict) -> list[str]:
     found = [f"{k} is missing in .env" for k in ("DATABASE_URL", "SUPABASE_URL", "SUPABASE_SECRET_KEY") if not env.get(k)]
     if re.search(r"@db\.[a-z]+\.supabase\.co", env.get("DATABASE_URL") or ""):
         found.append("DATABASE_URL is the direct address: Cloud Run needs the Session pooler one (Supabase > Connect)")
+    if (env.get("SITE_URL") or "").strip() and not re.fullmatch(r"https://[a-z0-9.-]+/?", env["SITE_URL"].strip()):
+        found.append("SITE_URL must look like https://www.example.org")
     if not guests(env):
         found.append("ALLOWED_EMAILS is empty in .env")
     return found + [f"{k} is missing in .streamlit/secrets.toml" for k in ("client_id", "client_secret", "server_metadata_url") if not auth.get(k)]
@@ -39,6 +44,8 @@ def problems(env: dict, auth: dict) -> list[str]:
 
 def guests(env: dict) -> list[str]:
     """The administrator comes in as an ordinary learner: nobody can create or publish from the site."""
+    if (env.get("ALLOWED_EMAILS") or "").strip() == "*":
+        return ["*"]  # alone: in a list, it would be read as an address and open nothing
     both = f"{env.get('ALLOWED_EMAILS') or ''},{env.get('ADMIN_EMAILS') or ''}"
     listed = list(dict.fromkeys(e.strip().lower() for e in both.split(",") if e.strip()))
     return listed if (env.get("ALLOWED_EMAILS") or "").strip() else []
@@ -57,7 +64,7 @@ def deploy_command(env: dict, runner: str) -> list[str]:
     mail = f",SMTP_PASSWORD={MAIL}:latest" if env.get("SMTP_PASSWORD") else ""  # emails for new remarks and reviews
     return ["gcloud", "run", "deploy", SERVICE, "--source", ".", "--region", REGION, "--service-account", runner,
             "--allow-unauthenticated",  # the landing page is public; the app itself checks who signs in
-            "--min-instances", "0", "--max-instances", "1", "--cpu", "1", "--memory", "1Gi", "--cpu-boost",
+            "--min-instances", "0", "--max-instances", "1", "--cpu", "1", "--memory", "2Gi", "--cpu-boost",
             "--concurrency", "80", "--timeout", "3600", "--session-affinity",
             "--set-env-vars", "^|^" + "|".join(f"{k}={v}" for k, v in settings.items()),
             "--set-secrets", f"DATABASE_URL={DATABASE}:latest,SUPABASE_SECRET_KEY={STORAGE}:latest,/secrets/login.toml={LOGIN}:latest{mail}"]
@@ -92,9 +99,9 @@ def main() -> None:
         raise SystemExit("Not ready:\n- " + "\n- ".join(found))
     project = ["--project", options.project]
     number = run(["gcloud", "projects", "describe", options.project, "--format", "value(projectNumber)"])
-    url, runner = site_url(number), f"{SERVICE}@{options.project}.iam.gserviceaccount.com"
+    url, runner = site_url(number, env), f"{SERVICE}@{options.project}.iam.gserviceaccount.com"
     print(f"Site: {url}\nTo add in the Google sign-in client, as an authorised redirect URI: {url}/oauth2callback\n"
-          f"Invited: {len(guests(env))} addresses. Region: {REGION}. Off when nobody visits, one instance at most.")
+          f"{'Open to EVERYONE' if guests(env) == ['*'] else f'Invited: {len(guests(env))} addresses'}. Region: {REGION}. Off when nobody visits, one instance at most.")
     if not options.go:
         print("Nothing was done. Add --go to put the site online.")
         return
