@@ -316,9 +316,11 @@ def signed_in() -> bool:
     return bool(getattr(st.user, "is_logged_in", False))
 
 
-def open_course(c: dict) -> None:
+def open_course(c: dict, step: int | None = None) -> None:
     ss.course_id, ss.artwork, ss.materials = c["id"], {"id": c["artwork_id"]}, c["materials"]
     ss.step = api("GET", f"/courses/{c['id']}/progress")["current_step"]
+    if step and 1 <= step <= len(c["steps"]):
+        ss.step = step
     ss.overview_of = None  # decided by page_course: every step at a glance until the painting is started
     go("course")
 
@@ -607,7 +609,20 @@ def language_switch() -> None:
         )
 
 
+def pause_when_idle() -> None:
+    """Online, a page left open is paid for: see pause.js and server.py."""
+    if not os.environ.get("K_SERVICE"):
+        return
+    place = f"{ss.course_id}.{ss.step}" if ss.page == "course" and str(ss.course_id).isalnum() else ""
+    script = Path(__file__).with_name("pause.js").read_text("utf-8")
+    minutes = float(os.environ.get("PAUSE_MINUTES", 15))
+    words = json.dumps({"text": t("pause_text"), "button": t("pause_resume")})
+    script = script.replace("__PLACE__", place).replace("__WORDS__", words).replace("__IDLE_MS__", str(int(minutes * 60_000)))
+    st.html(f"<script>{script}</script>", unsafe_allow_javascript=True)
+
+
 def page_footer() -> None:
+    pause_when_idle()
     health = api("GET", "/health")
     footer.render(t, health["app_mode"] == "public", health["llm_provider"], *CONTACT)
 
@@ -764,6 +779,9 @@ def page_gallery() -> None:
     gallery_sections(tutorials, tutorial_card)
     if ss.account and "came_back" not in ss:  # just signed in: open the painting they were looking at
         ss.came_back = True
+        paused, _, step = str(st.context.cookies.get("reprise") or "").partition(".")  # left by pause.js
+        if any(c["id"] == paused and not c["locked"] for c in tutorials):
+            open_course(api("GET", f"/courses/{paused}"), int(step) if step.isdigit() else None)
         seen = st.context.cookies.get("tableau")
         if entry := next((c for c in tutorials if c["id"] == seen and not c["locked"] and not c.get("started")), None):
             peek(entry)

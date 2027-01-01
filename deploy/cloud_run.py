@@ -59,6 +59,8 @@ def login_file(auth: dict, url: str, cookie_secret: str) -> str:
 
 def deploy_command(env: dict, runner: str) -> list[str]:
     settings = {"APP_MODE": "public", "ALLOWED_EMAILS": ",".join(guests(env)), "ADMIN_EMAILS": "", "GLOBAL_DAILY_COURSE_LIMIT": "0",
+                "MONTHLY_HOURS_LIMIT": "48",  # about 50 are free; the site closes until the 1st past it
+               
                 "SUPABASE_URL": env["SUPABASE_URL"], "LLM_PROVIDER": "mock", "INVERSE_PAINTING_PROVIDER": "mock",
                 **{k: env.get(k) or "" for k in ("CONTACT_EMAIL", "PUBLISHER_NAME", "HOST_NAME", "SMTP_USER", "FEEDBACK_EMAIL")}}
     mail = f",SMTP_PASSWORD={MAIL}:latest" if env.get("SMTP_PASSWORD") else ""  # emails for new remarks and reviews

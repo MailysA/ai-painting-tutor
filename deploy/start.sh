@@ -2,6 +2,10 @@
 # Runs the whole app in one container: the API stays inside (127.0.0.1), only the site is reachable.
 set -euo pipefail
 
+# The time the server takes to start is paid too: frontend/server.py counts it.
+STARTED_AT="$(date +%s)"
+export STARTED_AT
+
 # A new key at each start, known only inside this container.
 API_ACCESS_TOKEN="$(python -c 'import secrets; print(secrets.token_urlsafe(32))')"
 export API_ACCESS_TOKEN API_URL="http://127.0.0.1:8000"

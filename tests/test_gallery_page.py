@@ -223,3 +223,24 @@ def test_the_overview_lists_only_what_the_painting_uses(monkeypatch):
     needs = next(h.proto.body for h in page.get("html") if 'class="card needs"' in h.proto.body)
     assert all(x in needs for x in ("15 × 20 cm", "&lt;black&gt;", "Flat brush", "Sponge", "Pencil", "model to trace"))
     assert "primary_red" not in needs and "Detail brush" not in needs
+
+
+@pytest.mark.parametrize("cookie, step", [("g1.2", 2), ("g1.99", 1), ("g1.x", 1), ("autre.2", None), ("g1", 1)])
+def test_a_page_that_was_paused_opens_again_at_the_same_step(asked, monkeypatch, cookie, step):
+    from streamlit.runtime.context import ContextProxy
+    monkeypatch.setattr(ContextProxy, "cookies", property(lambda self: {"reprise": cookie}))
+    before = httpx.request
+    course = {"id": "g1", "artwork_id": "x", "materials": {}, "steps": [{}, {}, {}]}
+
+    def answer(method, url, **kw):
+        path = httpx.URL(url).path
+        if path in ("/courses/g1", "/courses/g1/progress"):
+            return httpx.Response(200, json=course if path.endswith("g1") else {"current_step": 1, "completed_steps": []}, request=httpx.Request(method, url))
+        return before(method, url, **kw)
+
+    monkeypatch.setattr(httpx, "request", answer)
+    page = AppTest.from_file("../frontend/app.py", default_timeout=30)
+    page.session_state["account"] = ACCOUNT
+    page.run()  # the page of this shortened tutorial itself is not tested here
+    opened = page.session_state["course_id"]
+    assert (opened, page.session_state["step"]) == ("g1", step) if step else not opened

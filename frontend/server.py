@@ -4,19 +4,29 @@
 - Files: Streamlit keeps what it receives in memory, and accepts it from any visitor, even on a page without an upload
   field. Here only people who are signed in can send one, a few at a time.
 - One address cannot take every place: the server holds a limited number of visitors.
+- A page left open is paid for: a line that says nothing for a while is closed (the page itself pauses first, pause.js).
+- The time spent running is counted. Past the monthly limit (backend/services/opening.py) the site closes until the 1st.
 - The internal figures of the server are not published.
 """
 
 from __future__ import annotations
 
+import asyncio
 import json
+import logging
 import os
+import time
 from collections import Counter
+from datetime import datetime, timedelta
+from zoneinfo import ZoneInfo
+
+import httpx
 
 from starlette.middleware import Middleware
 from streamlit import runtime
 from streamlit.starlette import App
 
+log = logging.getLogger(__name__)
 ONLINE = bool(os.environ.get("K_SERVICE"))  # set by Google Cloud Run
 UPLOADS = "/_stcore/upload_file/"
 HIDDEN = ("/_stcore/metrics",)
@@ -24,6 +34,10 @@ MAX_TABS = 15  # open at once from one address; a family or an office shares one
 MAX_KEPT = 3  # files one visitor can have in memory
 MAX_KEPT_ALL = 120 * 1024 * 1024  # bytes, for all visitors together
 MAX_AT_ONCE = 4  # files being received
+IDLE_S = float(os.environ.get("PAUSE_MINUTES", 15)) * 60 + 60  # a minute after the page has paused itself
+COUNT_EVERY_S = 60
+LOOK_S = 15  # how often an open line is checked
+ASK_AGAIN_S = 300  # once closed
 HEADERS = {
     "Content-Security-Policy": "frame-ancestors 'self'; object-src 'none'; base-uri 'self'",
     "X-Frame-Options": "SAMEORIGIN",
@@ -56,15 +70,85 @@ def refusal(session_id: str) -> tuple[int, str] | None:
     return None
 
 
+class Meter:
+    """Running time: from the first request to the last one, those that overlap counted once."""
+
+    def __init__(self):
+        self.busy, self.since, self.waiting = 0, 0.0, 0.0
+        self.open, self.asked = True, 0.0
+        self.lock = asyncio.Lock()
+        if started := os.environ.get("STARTED_AT"):  # the start of the server, and its stop, are paid too
+            self.waiting = min(180.0, max(0.0, time.time() - float(started))) + 25
+
+    def _gather(self) -> None:
+        now = time.monotonic()
+        if self.busy:
+            self.waiting += now - self.since
+        self.since = now
+
+    def enter(self) -> None:
+        self._gather()
+        self.busy += 1
+
+    def leave(self) -> None:
+        self._gather()
+        self.busy -= 1
+
+    async def update(self) -> bool:
+        """Sends the time not counted yet, now and then. True while the site may stay open."""
+        async with self.lock:
+            self._gather()
+            quiet = time.monotonic() - self.asked
+            if self.asked and (quiet < ASK_AGAIN_S if not self.open else self.waiting < COUNT_EVERY_S):
+                return self.open
+            sent = self.waiting
+            try:
+                async with httpx.AsyncClient(timeout=10) as api:
+                    r = await api.post(f"{os.environ['API_URL']}/opening", json={"seconds": round(sent, 1)},
+                                       headers={"Authorization": f"Bearer {os.environ['API_ACCESS_TOKEN']}"})
+                    r.raise_for_status()
+                self.open, self.waiting = r.json()["open"], self.waiting - sent
+            except (httpx.HTTPError, KeyError, ValueError) as exc:  # the time is kept and sent again
+                log.warning("The running time could not be counted: %s", type(exc).__name__)
+            self.asked = time.monotonic()
+            return self.open
+
+
+MONTHS = {"fr": "janvier février mars avril mai juin juillet août septembre octobre novembre décembre".split(),
+          "en": "January February March April May June July August September October November December".split()}
+
+
+def closed_page() -> bytes:
+    now = datetime.now(ZoneInfo("America/Los_Angeles"))  # same month as backend/services/opening.py
+    month = (now.replace(day=1) + timedelta(days=32)).month - 1
+    return f"""<!doctype html><html lang="fr"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>AI Painting Tutor</title>
+<body style="margin:0;min-height:100vh;display:grid;place-content:center;text-align:center;padding:24px;box-sizing:border-box;background:#FCF8F0;color:#17193A;font:1.15rem/1.6 system-ui,sans-serif">
+<h1 style="font-size:2.2rem;line-height:1.15;margin:0 0 .6rem">L’atelier rouvre le 1er {MONTHS["fr"][month]}</h1>
+<p style="margin:0 auto;max-width:32rem">Vous avez été nombreux à peindre ce mois-ci. Votre progression et vos photos sont bien gardées. À très vite !</p>
+<p lang="en" style="margin:1.6rem auto 0;max-width:32rem;color:#55566F">The studio opens again on {MONTHS["en"][month]} 1st. Your progress and your photos are safe.</p></body></html>""".encode()
+
+
 class Guard:
     def __init__(self, app):
         self.app = app
         self.tabs: Counter[str] = Counter()
         self.receiving = 0
+        self.meter: Meter | None = None
 
     async def __call__(self, scope, receive, send):
+        if not ONLINE or scope["type"] not in ("http", "websocket"):
+            return await self._serve(scope, receive, send, None)
+        if self.meter is None:
+            self.meter = Meter()
+        self.meter.enter()
+        try:
+            await self._serve(scope, receive, send, self.meter)
+        finally:
+            self.meter.leave()
+
+    async def _serve(self, scope, receive, send, meter: Meter | None):
         if scope["type"] == "websocket":
-            return await self._tab(scope, receive, send)
+            return await self._tab(scope, receive, send, meter)
         if scope["type"] != "http":
             return await self.app(scope, receive, send)
 
@@ -75,6 +159,8 @@ class Guard:
             await send(message)
 
         path = scope["path"].rstrip("/")
+        if meter and path != "/_stcore/health" and not await meter.update():
+            return await self._answer(with_headers, 503, closed_page(), b"text/html; charset=utf-8")
         if path in HIDDEN:
             return await self._answer(with_headers, 404, "Not found")
         if scope["method"] == "PUT" and path.startswith(UPLOADS):
@@ -88,23 +174,40 @@ class Guard:
                 self.receiving -= 1
         await self.app(scope, receive, with_headers)
 
-    async def _tab(self, scope, receive, send):
+    async def _tab(self, scope, receive, send, meter: Meter | None):
         who = address(scope)
-        if self.tabs[who] >= MAX_TABS:
+        if self.tabs[who] >= MAX_TABS or meter and not await meter.update():
             await receive()  # websocket.connect
             return await send({"type": "websocket.close", "code": 1008})
         self.tabs[who] += 1
         try:
-            await self.app(scope, receive, send)
+            await self.app(scope, self._listen(receive, send, meter) if meter else receive, send)
         finally:
             self.tabs[who] -= 1
             if not self.tabs[who]:
                 del self.tabs[who]
 
     @staticmethod
-    async def _answer(send, status: int, text: str) -> None:
-        body = json.dumps({"detail": text}).encode()
-        await send({"type": "http.response.start", "status": status, "headers": [(b"content-type", b"application/json"), (b"content-length", str(len(body)).encode())]})
+    def _listen(receive, send, meter: Meter):
+        """receive, which hangs up when the visitor has been silent for too long or when the site closes."""
+        async def listen():
+            quiet_since, message = time.monotonic(), asyncio.ensure_future(receive())
+            try:
+                while True:
+                    done, _ = await asyncio.wait({message}, timeout=LOOK_S)
+                    if done:
+                        return message.result()
+                    if time.monotonic() - quiet_since >= IDLE_S or not await meter.update():
+                        await send({"type": "websocket.close", "code": 1001})
+                        return {"type": "websocket.disconnect", "code": 1001}
+            finally:
+                message.cancel()
+        return listen
+
+    @staticmethod
+    async def _answer(send, status: int, text: str | bytes, kind: bytes = b"application/json") -> None:
+        body = text if isinstance(text, bytes) else json.dumps({"detail": text}).encode()
+        await send({"type": "http.response.start", "status": status, "headers": [(b"content-type", kind), (b"cache-control", b"no-store"), (b"content-length", str(len(body)).encode())]})
         await send({"type": "http.response.body", "body": body})
 
 

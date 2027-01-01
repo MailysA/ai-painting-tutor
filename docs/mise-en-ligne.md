@@ -56,4 +56,12 @@ seules les adresses ajoutées là peuvent se connecter : pour un site ouvert à 
 Cloud Run offre [180 000 secondes de processeur par mois](https://cloud.google.com/run/pricing), soit environ 50 heures avec au moins un
 onglet ouvert. Au-delà, l'usage est facturé. Une seule machine tourne à la fois (environ 80 visiteurs en même temps) : même occupée jour et nuit, elle ne peut pas coûter plus
 que le prix d'une machine pendant un mois. Le stockage de l'image du site peut coûter quelques centimes.
+
+Trois garde-fous :
+
+- **Pause** : après 15 minutes sans aucun geste, la page coupe sa liaison avec le serveur et propose « Reprendre » (`frontend/pause.js`).
+- **Fermeture à 48 h** : au-delà dans le mois, le site affiche « L'atelier rouvre le 1er… » (`MONTHLY_HOURS_LIMIT` dans `deploy/cloud_run.py`).
+  Le mois est celui de Google : il change vers 9 h du matin en France. Le site compte lui-même ses heures ; ce n'est pas le compteur de Google.
+- **Alerte** : Google envoie un email au-delà de 40 h sur 30 jours ([alertes](https://console.cloud.google.com/monitoring/alerting)).
+
 Supabase gratuit se met en pause après une semaine sans activité : le relancer depuis son tableau de bord.

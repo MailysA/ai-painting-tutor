@@ -43,6 +43,7 @@ class Settings(BaseSettings):
     feedback_email: str | None = None  # who receives it (default: SMTP_USER)
 
     global_daily_course_limit: int = Field(default=20, ge=0)  # tutorials the administrators can start per day
+    monthly_hours_limit: float = Field(default=0, ge=0)  # the site closes until the 1st past it; 0: never
     quota_timezone: str = "Europe/Paris"  # days change at midnight there
 
     # Multimodal LLM (artwork analysis + course writing)

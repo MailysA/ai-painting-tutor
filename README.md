@@ -170,7 +170,8 @@ refuses to start unless `APP_MODE=public`, `ALLOWED_EMAILS` (the invited address
 storage are set. The site has no administrator and no AI key: tutorials are made on your computer and appear once published.
 
 **Guard**: online, `streamlit run frontend/server.py` starts `app.py` behind a small guard: security headers, files accepted only from people who
-are signed in, a limit of tabs per address. It reads internal names of Streamlit; `tests/test_server.py` fails if an update renames them.
+are signed in, a limit of tabs per address, a pause for pages left open (`pause.js`), and closing until the 1st past `MONTHLY_HOURS_LIMIT` hours in the month
+(`backend/services/opening.py`). It reads internal names of Streamlit; `tests/test_server.py` fails if an update renames them.
 
 **Backup**: `python -m scripts.backup` copies the database and the new pictures to `data/backup/`. Restoring is explained in the script.
 

@@ -1,8 +1,10 @@
 """The guard in front of the site (frontend/server.py)."""
 
 import asyncio
+import json
 from types import SimpleNamespace
 
+import httpx
 import pytest
 from starlette.testclient import TestClient
 from starlette.websockets import WebSocketDisconnect
@@ -80,3 +82,96 @@ def test_streamlit_still_has_what_the_guard_reads():
     assert hasattr(WebsocketSessionManager, "get_active_session_info") and hasattr(MemoryUploadedFileManager("/x"), "file_storage")
     assert "_user_info" in AppSession.__init__.__code__.co_names and "_session_mgr" in Runtime.__init__.__code__.co_names
     assert hasattr(Runtime, "uploaded_file_mgr") and asyncio.iscoroutinefunction(server.Guard.__call__)
+
+
+@pytest.fixture
+def counted(monkeypatch):
+    """Online, with an API that records the seconds it receives."""
+    calls = SimpleNamespace(seconds=[], open=True)
+
+    def answer(request):
+        calls.seconds.append(json.loads(request.content)["seconds"])
+        return httpx.Response(200, json={"open": calls.open}) if calls.open is not None else httpx.Response(500)
+
+    real = httpx.AsyncClient
+    monkeypatch.setattr(server.httpx, "AsyncClient", lambda **k: real(transport=httpx.MockTransport(answer)))
+    for name, value in {"API_URL": "http://api", "API_ACCESS_TOKEN": "x"}.items():
+        monkeypatch.setenv(name, value)
+    monkeypatch.delenv("STARTED_AT", raising=False)
+    monkeypatch.setattr(server, "ONLINE", True)
+    return calls
+
+
+def test_past_the_limit_visitors_get_the_closed_page(counted, monkeypatch):
+    counted.open = False
+    web = TestClient(server.Guard(site))
+    r = web.get("/")
+    assert r.status_code == 503 and "rouvre le 1er" in r.text and r.headers["x-frame-options"] == "SAMEORIGIN"
+    assert web.get("/_stcore/health").status_code == 200
+    with pytest.raises(WebSocketDisconnect):
+        with web.websocket_connect("/_stcore/stream"):
+            pass
+    assert len(counted.seconds) == 1  # not asked again at every visit
+    counted.open = True
+    monkeypatch.setattr(server, "ASK_AGAIN_S", 0)
+    assert web.get("/").status_code == 200  # the 1st of the month
+
+
+def test_a_failure_of_the_count_keeps_the_site_open_and_the_time(counted):
+    async def go():
+        meter = server.Meter()
+        meter.waiting, counted.open = 100.0, None
+        assert await meter.update() and meter.waiting >= 100
+        counted.open = True
+        assert await meter.update() and meter.waiting < 1
+    asyncio.run(go())
+
+
+def test_time_that_overlaps_is_counted_once(counted, monkeypatch):
+    clock = [1000.0]
+    monkeypatch.setattr(server.time, "monotonic", lambda: clock[0])
+    meter = server.Meter()
+    for act, wait in ((meter.enter, 10), (meter.enter, 10), (meter.leave, 10), (meter.leave, 500), (meter.enter, 5), (meter.leave, 0)):
+        act()
+        clock[0] += wait
+    assert meter.waiting == 35
+
+
+def _hung_up(web):
+    with web.websocket_connect("/_stcore/stream") as line:
+        with pytest.raises(WebSocketDisconnect) as closed:
+            line.receive_text()
+    return closed.value.code
+
+
+def test_a_silent_line_is_closed_and_so_is_everyone_at_the_limit(counted, monkeypatch):
+    monkeypatch.setattr(server, "LOOK_S", 0.02)
+    monkeypatch.setattr(server, "IDLE_S", 0.1)
+    assert _hung_up(TestClient(server.Guard(site))) == 1001
+    monkeypatch.setattr(server, "IDLE_S", 60)
+    monkeypatch.setattr(server, "COUNT_EVERY_S", 0)
+    guard = server.Guard(site)
+    web = TestClient(guard)
+    web.get("/")
+    monkeypatch.setattr(server, "COUNT_EVERY_S", 0.05)
+    with web.websocket_connect("/_stcore/stream") as line:
+        counted.open = False
+        with pytest.raises(WebSocketDisconnect):
+            line.receive_text()
+    assert guard.meter.busy == 0
+
+
+def test_the_hours_of_the_month(monkeypatch):
+    from backend.config import get_settings
+    from backend.main import app
+    api = TestClient(app, headers={"Authorization": "Bearer test-api-token"})
+
+    def add(seconds):
+        return api.post("/opening", json={"seconds": seconds}).json()
+
+    assert add(7200) == {"open": True, "hours": 2.0, "limit": 0}
+    monkeypatch.setenv("MONTHLY_HOURS_LIMIT", "3")
+    get_settings.cache_clear()
+    assert add(0)["open"] and add(3000)["open"] and not add(600)["open"] and not add(0)["open"]
+    assert TestClient(app).post("/opening", json={"seconds": 1}).status_code == 401
+    assert api.post("/opening", json={"seconds": -5}).status_code == 422

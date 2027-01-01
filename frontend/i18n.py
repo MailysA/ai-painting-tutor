@@ -24,6 +24,8 @@ STRINGS: dict[str, dict[str, str]] = {
                        "fr": "Avant l'étape suivante : **bien sec**, une heure ou plus si la couche est épaisse."},
     "pencil": {"en": "Pencil", "fr": "Crayon à papier"},
     # footer
+    "pause_text": {"en": "The studio is paused. You can keep reading this page.", "fr": "L’atelier est en pause. Vous pouvez continuer à lire cette page."},
+    "pause_resume": {"en": "Resume", "fr": "Reprendre"},
     "foot_contact": {"en": "Contact", "fr": "Contact"},
     "foot_write": {"en": "A question, a problem?", "fr": "Une question, un problème ?"},
     "foot_publisher": {"en": "Published by {name}", "fr": "Éditeur : {name}"},
