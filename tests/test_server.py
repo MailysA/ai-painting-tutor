@@ -175,3 +175,37 @@ def test_the_hours_of_the_month(monkeypatch):
     assert add(0)["open"] and add(3000)["open"] and not add(600)["open"] and not add(0)["open"]
     assert TestClient(app).post("/opening", json={"seconds": 1}).status_code == 401
     assert api.post("/opening", json={"seconds": -5}).status_code == 422
+
+
+@pytest.mark.parametrize("french, english, title", [("/confidentialite", "/privacy", "Politique de confidentialité"), ("/conditions", "/terms", "Conditions d’utilisation")])
+def test_the_legal_pages_have_their_address_even_when_the_site_is_closed(monkeypatch, french, english, title):
+    monkeypatch.setattr(server, "ONLINE", True)
+
+    async def closed(self):
+        return False
+
+    monkeypatch.setattr(server.Meter, "update", closed)
+    monkeypatch.setenv("CONTACT_EMAIL", "bonjour@example.org")
+    web = TestClient(server.Guard(site))
+    assert web.get("/").status_code == 503
+    for path in (french, english + "/"):
+        r = web.get(path)
+        assert r.status_code == 200 and r.headers["content-type"].startswith("text/html") and f"<h1>{title}</h1>" in r.text
+        assert r.text.count("mailto:bonjour@example.org") == 2 and not any(x in r.text for x in ("{contact", "{title", "{content"))
+    monkeypatch.setenv("CONTACT_EMAIL", "<script>")
+    assert "mailto:" not in (page := web.get(english).text) and "{contact" not in page and "<script>" not in page
+
+
+def test_visitors_of_the_old_address_are_sent_to_the_site(monkeypatch):
+    monkeypatch.setattr(server, "ONLINE", True)
+    monkeypatch.setattr(server, "SITE", "https://www.example.org")
+
+    async def open_(self):
+        return True
+
+    monkeypatch.setattr(server.Meter, "update", open_)
+    old = TestClient(server.Guard(site), base_url="https://old.run.app", follow_redirects=False)
+    r = old.get("/conditions?a=1")
+    assert r.status_code == 307 and r.headers["location"] == "https://www.example.org/conditions?a=1"
+    assert old.get("/_stcore/health").status_code == 200
+    assert TestClient(server.Guard(site), base_url="https://www.example.org", follow_redirects=False).get("/").status_code == 200

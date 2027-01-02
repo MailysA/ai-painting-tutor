@@ -11,6 +11,7 @@ import streamlit as st
 # (link, text key): everything the app is really built with.
 SOURCES = [("https://inversepainting.github.io/", "foot_src_model"), ("https://en.wikipedia.org/wiki/Kubelka%E2%80%93Munk_theory", "foot_src_colour"),
            ("https://www.metmuseum.org/about-the-met/policies-and-documents/open-access", "foot_src_bank"), ("https://fonts.google.com/specimen/Bricolage+Grotesque", "foot_src_fonts")]
+AUTHOR, AUTHOR_PAGE = "Maïlys Airouche", "https://substack.com/@mailysairouche"
 AI_NAMES = {"openai": "OpenAI", "claude": "Anthropic"}
 
 CSS = """
@@ -53,8 +54,11 @@ def render(t: Callable[..., str], public: bool, llm: str, email: str, publisher:
     data = [t("foot_kept_public"), t("foot_no_ai"), t("foot_cookies"), t("foot_delete")] if public else [t("foot_kept_local"), sent]
     with st.container(key="footer", horizontal=True, vertical_alignment="center", gap="medium"):
         st.html('<p class="name">AI Painting Tutor</p>', width="content")
+        _details(t("foot_about"), f'<p>{html.escape(t("foot_author", name=AUTHOR))}</p><p><a href="{AUTHOR_PAGE}" target="_blank" rel="noopener">{html.escape(t("foot_substack"))}</a></p>')
         if contact := contact_html(t, email, publisher, host):
             _details(t("foot_contact"), contact)
         _details(t("foot_sources"), "<ul>" + "".join(
             f'<li><a href="{url}" target="_blank" rel="noopener">{html.escape(t(key + "_name"))}</a> {html.escape(t(key))}</li>' for url, key in SOURCES) + "</ul>")
-        _details(t("foot_data"), "".join(f"<p>{html.escape(r)}</p>" for r in [*data, t("foot_limits")]))
+        _details(t("foot_data"), "".join(f"<p>{html.escape(r)}</p>" for r in [*data, t("foot_limits")])
+                 + "".join(f'<p><a href="{path}" target="_blank">{html.escape(t(key))}</a></p>'
+                            for path, key in (("/confidentialite", "foot_privacy"), ("/conditions", "foot_terms")) if public))

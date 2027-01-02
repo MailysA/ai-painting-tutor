@@ -6,7 +6,9 @@
 - One address cannot take every place: the server holds a limited number of visitors.
 - A page left open is paid for: a line that says nothing for a while is closed (the page itself pauses first, pause.js).
 - The time spent running is counted. Past the monthly limit (backend/services/opening.py) the site closes until the 1st.
+- Signing in only works on the address of the site: a visitor of the old one is sent to it.
 - The internal figures of the server are not published.
+- The privacy policy and the terms have their own address, which Google asks for. They stay readable while the site is closed.
 """
 
 from __future__ import annotations
@@ -15,9 +17,11 @@ import asyncio
 import json
 import logging
 import os
+import re
 import time
 from collections import Counter
 from datetime import datetime, timedelta
+from pathlib import Path
 from zoneinfo import ZoneInfo
 
 import httpx
@@ -28,8 +32,11 @@ from streamlit.starlette import App
 
 log = logging.getLogger(__name__)
 ONLINE = bool(os.environ.get("K_SERVICE"))  # set by Google Cloud Run
+SITE = os.environ.get("SITE_URL", "").rstrip("/")  # https://www.example.org; empty: the address given by Google
 UPLOADS = "/_stcore/upload_file/"
 HIDDEN = ("/_stcore/metrics",)
+LEGAL = {"/confidentialite": ("privacy", "Confidentialité"), "/privacy": ("privacy", "Privacy policy"),
+         "/conditions": ("terms", "Conditions d’utilisation"), "/terms": ("terms", "Terms of service")}
 MAX_TABS = 15  # open at once from one address; a family or an office shares one
 MAX_KEPT = 3  # files one visitor can have in memory
 MAX_KEPT_ALL = 120 * 1024 * 1024  # bytes, for all visitors together
@@ -128,6 +135,18 @@ def closed_page() -> bytes:
 <p lang="en" style="margin:1.6rem auto 0;max-width:32rem;color:#55566F">The studio opens again on {MONTHS["en"][month]} 1st. Your progress and your photos are safe.</p></body></html>""".encode()
 
 
+def legal_page(name: str, title: str) -> bytes:
+    """privacy.html (to be updated whenever the site keeps something new) or terms.html, inside legal.html."""
+    here, email = Path(__file__).parent, os.environ.get("CONTACT_EMAIL", "")
+    page = (here / "legal.html").read_text(encoding="utf-8").replace("{title}", title)
+    page = page.replace("{content}", (here / f"{name}.html").read_text(encoding="utf-8"))
+    known = re.fullmatch(r"[\w.+-]+@[\w-]+(\.[\w-]+)+", email)
+    words = {"privacy": {"fr": ", en écrivant à", "en": ", by writing to"}, "terms": {"fr": " et nous écrire à", "en": " and write to us at"}}[name]
+    for lang, before in words.items():
+        page = page.replace(f"{{contact_{lang}}}", f'{before} <a href="mailto:{email}">{email}</a>' if known else "")
+    return page.encode()
+
+
 class Guard:
     def __init__(self, app):
         self.app = app
@@ -159,6 +178,15 @@ class Guard:
             await send(message)
 
         path = scope["path"].rstrip("/")
+        if ONLINE and SITE and scope["method"] in ("GET", "HEAD") and not path.startswith("/_stcore"):
+            host = next((v.decode("latin-1").lower() for k, v in scope["headers"] if k == b"host"), "")
+            if host != SITE.removeprefix("https://"):
+                query = scope.get("query_string", b"")
+                there = SITE.encode() + (scope.get("raw_path") or b"/") + (b"?" + query if query else b"")
+                await with_headers({"type": "http.response.start", "status": 307, "headers": [(b"location", there), (b"cache-control", b"no-store"), (b"content-length", b"0")]})
+                return await send({"type": "http.response.body", "body": b""})
+        if path in LEGAL:
+            return await self._answer(with_headers, 200, legal_page(*LEGAL[path]), b"text/html; charset=utf-8")
         if meter and path != "/_stcore/health" and not await meter.update():
             return await self._answer(with_headers, 503, closed_page(), b"text/html; charset=utf-8")
         if path in HIDDEN:

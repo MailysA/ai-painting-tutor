@@ -26,6 +26,9 @@ STRINGS: dict[str, dict[str, str]] = {
     # footer
     "pause_text": {"en": "The studio is paused. You can keep reading this page.", "fr": "L’atelier est en pause. Vous pouvez continuer à lire cette page."},
     "pause_resume": {"en": "Resume", "fr": "Reprendre"},
+    "foot_about": {"en": "About", "fr": "À propos"},
+    "foot_author": {"en": "AI Painting Tutor is designed and developed by {name}.", "fr": "AI Painting Tutor est conçu et développé par {name}."},
+    "foot_substack": {"en": "Follow my work on Substack", "fr": "Suivre mon travail sur Substack"},
     "foot_contact": {"en": "Contact", "fr": "Contact"},
     "foot_write": {"en": "A question, a problem?", "fr": "Une question, un problème ?"},
     "foot_publisher": {"en": "Published by {name}", "fr": "Éditeur : {name}"},
@@ -38,6 +41,8 @@ STRINGS: dict[str, dict[str, str]] = {
     "foot_src_colour": {"en": "estimates how the paints mix.", "fr": "sert à estimer le mélange des peintures."},
     "foot_src_fonts_name": {"en": "Bricolage Grotesque and Instrument Sans", "fr": "Bricolage Grotesque et Instrument Sans"},
     "foot_src_fonts": {"en": "typefaces under the SIL Open Font License.", "fr": "polices sous licence SIL Open Font."},
+    "foot_privacy": {"en": "Read the privacy policy", "fr": "Lire la politique de confidentialité"},
+    "foot_terms": {"en": "Read the terms of service", "fr": "Lire les conditions d’utilisation"},
     "foot_data": {"en": "Your data", "fr": "Vos données"},
     "foot_kept_public": {"en": "We keep your Google name and email, your tubes of paint, your progress in the tutorials, your favourites, and the remarks, reviews and photos of paintings you send us.",
                          "fr": "Nous gardons votre nom et votre email Google, vos tubes de peinture, votre progression dans les tutoriels, vos favoris, ainsi que les remarques, les avis et les photos de tableaux que vous nous envoyez."},
